@@ -8,6 +8,9 @@ import torch
 import lib
 import monkey_patch as mp
 
+from dotenv import load_dotenv
+load_dotenv()
+
 print('torch', version('torch'))
 print('transformers', version('transformers'))
 print('accelerate', version('accelerate'))
@@ -27,7 +30,7 @@ if __name__ == "__main__":
     parser.add_argument("--exp4", action="store_true", help="attention visualization")
     parser.add_argument("--layer_id", type=int, default=1)
     parser.add_argument("--reset_type", type=str, default="set_mean")
-    parser.add_argument("--access_token", type=str, default="type in your access token here")
+    parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
     parser.add_argument("--savedir", type=str)
     args = parser.parse_args()
 
@@ -47,12 +50,16 @@ if __name__ == "__main__":
             mp.enable_mistral_custom_decoderlayer(layers[layer_id], layer_id)
         elif "phi-2" in args.model:
             mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
+        elif "pythia" in args.model:
+            mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
         else:
             raise ValueError(f"model {args.model} not supported")
 
         stats = {}
         seq = "Summer is warm. Winter is cold."
         valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+
+        print(f"Type of tokens: {valenc.type} tokens")
 
         with torch.no_grad():
             model(valenc)
@@ -63,6 +70,8 @@ if __name__ == "__main__":
 
         stats[f"seq"] = seq_decoded
         feat_abs = layers[layer_id].feat.abs()
+
+        print(f"Feature abs shape: {feat_abs.shape} features")
 
         stats[f"{layer_id}"] = feat_abs
 
@@ -77,6 +86,8 @@ if __name__ == "__main__":
                 mp.enable_mistral_custom_decoderlayer(layer, layer_id)
             elif "phi-2" in args.model:
                 mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
+            elif "pythia" in args.model:
+                mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
             else:
                 raise ValueError(f"model {args.model} not supported")
 
