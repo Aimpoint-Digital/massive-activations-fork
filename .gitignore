@@ -1,2 +1,6 @@
 model_weights/
 .env
+
+
+
+__pycache__/
