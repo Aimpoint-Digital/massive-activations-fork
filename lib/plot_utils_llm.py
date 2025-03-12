@@ -21,8 +21,15 @@ MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B",
         "opt_7b":"OPT-7B", "opt_13b": "OPT-13B", "opt_30b": "OPT-30B", "opt_66b": "OPT-66B",
         "mpt_7b": "MPT-7B", "mpt_30b": "MPT-30B", "pythia_7b": "Pythia-7B", "pythia_12b": "Pythia-12B",
         "gpt2": "GPT-2", "gpt2_large": "GPT-2-Large", "gpt2_xl": "GPT-2-XL", "gpt2_medium": "GPT-2-Medium",
-        "mistral_moe_instruct": "Mixtral-8x7B-Instruct", "mistral_7b_instruct": "Mistral-7B-Instruct"}
-
+        "mistral_moe_instruct": "Mixtral-8x7B-Instruct", "mistral_7b_instruct": "Mistral-7B-Instruct",
+        "pythia_14m": "Pythia-14M", "pythia_70m": "Pythia-70M", "pythia_160m": "Pythia-160M",
+        "pythia_410m": "Pythia-410M", 
+        "pythia_1b": "Pythia-1B",
+        "pythia_1.4b": "Pythia-1.4B",
+        "pythia_2.8b": "Pythia-2.8B",
+        "pythia_6.9b": "Pythia-6.9B",
+        "pythia_12b": "Pythia-12B"
+}
 
 def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
     num_tokens = len(obj[f"seq"])
