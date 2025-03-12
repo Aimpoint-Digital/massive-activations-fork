@@ -2,6 +2,7 @@ import os
 
 import torch
 import timm
+import torch.mps
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
 from .model_dict import MODEL_DICT_LLMs
@@ -10,13 +11,23 @@ from .model_dict import MODEL_DICT_LLMs
 def load_llm(args):
     print(f"loading model {args.model}")
     model_name, cache_dir = MODEL_DICT_LLMs[args.model]["model_id"], MODEL_DICT_LLMs[args.model]["cache_dir"]
+    extra_args = {"torch_dtype":torch.float16, "low_cpu_mem_usage": True, "device_map": "auto"}
+    if args.access_token:
+        extra_args["token"] = args.access_token
 
+    print(f"pythina in args.model: {'pythia' in args.model}")
     if "falcon" in args.model or "mpt" in args.model or "phi" in args.model:
-        model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=torch.float16, cache_dir=cache_dir, low_cpu_mem_usage=True, device_map="auto", trust_remote_code=True, token=args.access_token)
+        extra_args["trust_remote_code"] = True
     elif "mistral" in args.model or "pythia" in args.model:
-        model = AutoModelForCausalLM.from_pretrained(model_name, revision=args.revision, torch_dtype=torch.float16, cache_dir=cache_dir, low_cpu_mem_usage=True, device_map="auto", token=args.access_token)
-    else:
-        model = AutoModelForCausalLM.from_pretrained(model_name, torch_dtype=torch.float16, cache_dir=cache_dir, low_cpu_mem_usage=True, device_map="auto", token=args.access_token)
+        extra_args["revision"] = args.revision
+    
+    if "pythia" in args.model:
+        print(f"loading model {args.model}")
+        del extra_args["torch_dtype"]
+        del extra_args["low_cpu_mem_usage"]
+        print(f"loading with args: {extra_args}", flush=True)
+
+    model = AutoModelForCausalLM.from_pretrained(model_name, **extra_args)
     model.eval()
 
     if "mpt" in args.model or "pythia" in args.model:
@@ -24,7 +35,13 @@ def load_llm(args):
     else:
         tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False, token=args.access_token)
 
-    device = torch.device("cuda:0")
+    # Check if cuda is available
+    if torch.cuda.is_available():
+        device = torch.device("cuda:0")
+    # Check if mac chip is available
+    else:
+        device = torch.device("mps")
+
     if "mpt_30b" in args.model:
         device = model.hf_device_map["transformer.wte"]
     elif "30b" in args.model or "65b" in args.model or "70b" in args.model or "40b" in args.model: # for 30b and 65b we use device_map to load onto multiple A6000 GPUs, thus the processing here.
