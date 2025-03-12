@@ -131,6 +131,8 @@ if __name__ == "__main__":
             modified_attn_layer = mp.enable_mistral_custom_attention(layers[layer_id], layer_id)
         elif "phi-2" in args.model:
             modified_attn_layer = mp.enable_phi2_custom_attention(layers[layer_id], layer_id)
+        elif "pythia" in args.model:
+            modified_attn_layer = mp.enable_pythia_custom_attention(layers[layer_id], layer_id)
         else:
             raise ValueError(f"model {args.model} not supported")
 
@@ -140,5 +142,8 @@ if __name__ == "__main__":
         with torch.no_grad():
             model(valenc)
 
-        attn_logit = layers[layer_id].self_attn.attn_logits.detach().cpu()
+        if "pythia" in args.model:
+            attn_logit = layers[layer_id].attention.attn_logits.detach().cpu()
+        else:
+            attn_logit = layers[layer_id].self_attn.attn_logits.detach().cpu()
         lib.plot_attn(attn_logit, args.model, layer_id, args.savedir)

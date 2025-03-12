@@ -31,7 +31,9 @@ def load_llm(args):
     model.eval()
 
     if "mpt" in args.model or "pythia" in args.model:
-        tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True, token=args.access_token)
+        print(f"loading tokenizer: {model_name} with args {args.access_token}")
+        tokenizer = AutoTokenizer.from_pretrained(model_name)
+        #tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=True, token=args.access_token)
     else:
         tokenizer = AutoTokenizer.from_pretrained(model_name, use_fast=False, token=args.access_token)
 
