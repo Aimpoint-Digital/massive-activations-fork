@@ -124,4 +124,43 @@ MODEL_DICT_LLMs = {
         "model_id": "gpt2-xl",
         "cache_dir": CACHE_DIR_BASE
     },
+
+    ### Pythia series
+    "pythia_14m": {
+        "model_id": "EleutherAI/pythia-14m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_70m": {
+        "model_id": "EleutherAI/pythia-70m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_160m": {
+        "model_id": "EleutherAI/pythia-160m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_410m": {
+        "model_id": "EleutherAI/pythia-400m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_1b": {
+        "model_id": "EleutherAI/pythia-1b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_1.4b": {
+        "model_id": "EleutherAI/pythia-1.4b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_2.8b": {
+        "model_id": "EleutherAI/pythia-2.8b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_6.9b": {
+        "model_id": "EleutherAI/pythia-6.9b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_12b": {
+        "model_id": "EleutherAI/pythia-12b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
 }
+
