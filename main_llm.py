@@ -76,6 +76,7 @@ if __name__ == "__main__":
         stats[f"{layer_id}"] = feat_abs
 
         lib.plot_3d_feat(stats, layer_id, args.model, args.savedir)
+        lib.plot_heatmap_feat(stats, layer_id, args.model, args.savedir)
 
     elif args.exp2: ### visualize the layerwise top activation magnitudes
         for layer_id in range(len(layers)):
