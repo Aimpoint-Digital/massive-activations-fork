@@ -28,6 +28,7 @@ if __name__ == "__main__":
     parser.add_argument("--exp2", action="store_true", help="layerwise analysis")
     parser.add_argument("--exp3", action="store_true", help="intervention analysis")
     parser.add_argument("--exp4", action="store_true", help="attention visualization")
+    parser.add_argument("--exp5", action="store_true", help="extract activation tensors for evolution analysis")
     parser.add_argument("--layer_id", type=int, default=1)
     parser.add_argument("--reset_type", type=str, default="set_mean")
     parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
@@ -148,3 +149,112 @@ if __name__ == "__main__":
         else:
             attn_logit = layers[layer_id].self_attn.attn_logits.detach().cpu()
         lib.plot_attn(attn_logit, args.model, layer_id, args.savedir)
+
+
+    elif args.exp5: ### extract activation tensors for evolution analysis
+        # Create directory for saving tensors if it doesn't exist
+        tensor_save_dir = os.path.join(args.savedir, f"{args.model}_tensors")
+        if not os.path.exists(tensor_save_dir):
+            os.makedirs(tensor_save_dir)
+        
+        # Process all layers or just the specified one
+        layer_ids = [args.layer_id - 1] if args.layer_id > 0 else range(len(layers))
+        
+        # Dictionary to collect all tensors
+        activation_data = {
+            "model": args.model,
+            #"checkpoint_id": args.checkpoint_id,
+            "layers": {}
+        }
+        
+        # Input sequence
+        seq = "Summer is warm. Winter is cold."
+        valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+        
+        # Process each layer
+        for layer_id in layer_ids:
+            print(f"Processing layer {layer_id+1}")
+            
+            # Enable custom hooks
+            if "llama2" in args.model:
+                attn_layer = mp.enable_llama_custom_attention(layers[layer_id], layer_id)
+                mp.enable_llama_custom_decoderlayer(layers[layer_id], layer_id)
+            elif "mistral" in args.model:
+                attn_layer = mp.enable_mistral_custom_attention(layers[layer_id], layer_id)
+                mp.enable_mistral_custom_decoderlayer(layers[layer_id], layer_id)
+            elif "phi-2" in args.model:
+                attn_layer = mp.enable_phi2_custom_attention(layers[layer_id], layer_id)
+                mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
+            elif "pythia" in args.model:
+                attn_layer = mp.enable_pythia_custom_attention(layers[layer_id], layer_id)
+                mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
+            else:
+                raise ValueError(f"model {args.model} not supported")
+            
+            # Run inference to get activations
+            with torch.no_grad():
+                model(valenc)
+            
+            # Extract relevant tensors
+            layer_data = {}
+            
+            # Layer output activations
+            layer_data["feat"] = layers[layer_id].feat.cpu().numpy()
+            
+            # Attention-related tensors (if available)
+            try:
+                if "pythia" in args.model:
+                    layer_data["attn_logits"] = layers[layer_id].attention.attn_logits.cpu().numpy()
+                    layer_data["attn_probs"] = layers[layer_id].attention.attn_probs.cpu().numpy()
+                    layer_data["query_states"] = layers[layer_id].attention.query_states.cpu().numpy()
+                    layer_data["key_states"] = layers[layer_id].attention.key_states.cpu().numpy()
+                    layer_data["value_states"] = layers[layer_id].attention.value_states.cpu().numpy()
+                else:
+                    layer_data["attn_logits"] = layers[layer_id].self_attn.attn_logits.cpu().numpy()
+                    layer_data["attn_probs"] = layers[layer_id].self_attn.attn_probs.cpu().numpy()
+                    layer_data["query_states"] = layers[layer_id].self_attn.query_states.cpu().numpy()
+                    layer_data["key_states"] = layers[layer_id].self_attn.key_states.cpu().numpy()
+                    layer_data["value_states"] = layers[layer_id].self_attn.value_states.cpu().numpy()
+            except AttributeError:
+                print(f"Some attention tensors not available for layer {layer_id+1}")
+            
+            # Calculate statistics
+            feat_abs = np.abs(layer_data["feat"])
+            layer_data["stats"] = {
+                "max": float(np.max(feat_abs)),
+                "mean": float(np.mean(feat_abs)),
+                "std": float(np.std(feat_abs)),
+                "median": float(np.median(feat_abs)),
+                "top_values": np.sort(feat_abs.flatten())[-10:].tolist(),  # Top 10 values
+            }
+            
+            # Store in the main dictionary
+            activation_data["layers"][f"layer_{layer_id+1}"] = layer_data
+        
+        # Save the extracted data
+        output_file = os.path.join(
+            tensor_save_dir, 
+            #f"{args.model}_{args.checkpoint_id or 'baseline'}_activation_data.npz"
+            f"{args.model}_activation_data.npz"
+        )
+        np.savez_compressed(output_file, **activation_data)
+        print(f"Saved activation data to {output_file}")
+        
+        # Also save a small metadata JSON for easier reading
+        import json
+        meta_data = {
+            "model": args.model,
+            #"checkpoint_id": args.checkpoint_id,
+            "layers": {
+                f"layer_{lid+1}": activation_data["layers"][f"layer_{lid+1}"]["stats"]
+                for lid in layer_ids
+            }
+        }
+        meta_file = os.path.join(
+            tensor_save_dir, 
+            #f"{args.model}_{args.checkpoint_id or 'baseline'}_metadata.json"
+            f"{args.model}_metadata.json"
+        )
+        with open(meta_file, 'w') as f:
+            json.dump(meta_data, f, indent=2)
+        print(f"Saved metadata to {meta_file}")
