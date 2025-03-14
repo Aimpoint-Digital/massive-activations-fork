@@ -31,66 +31,6 @@ MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B",
         "pythia_12b": "Pythia-12B"
 }
 
-# def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
-#     num_tokens = len(obj[f"seq"])
-#     num_channels = obj[f"{layer_id}"].shape[2]
-#     inp_seq = obj[f"seq"]
-#     inp_seq = [x if x != "<0x0A>" else r"\n" for x in inp_seq]
-#     xdata = np.array([np.linspace(0,num_tokens-1,num_tokens) for i in range(num_channels)])
-#     ydata = np.array([np.ones(num_tokens) * i for i in range(num_channels)])
-#     zdata = obj[f"{layer_id}"][0].abs().numpy().T
-    
-#     # Add scaling for small models
-#     if "pythia" in model_name.lower():
-#         # Calculate appropriate scale factor
-#         max_z = np.max(zdata)
-#         if max_z < 10:  # If maximum is very small
-#             scale_factor = 50 / max_z  # Scale to make max around 50
-#             zdata = zdata * scale_factor
-#             print(f"Applied scaling factor of {scale_factor:.2f} to make activations visible")
-    
-#     ax.plot_wireframe(xdata, ydata, zdata, rstride=0, color="royalblue", linewidth=2.5)
-
-#     ax.set_xticks(np.linspace(0,num_tokens-1,num_tokens), inp_seq, 
-#                       rotation=50, fontsize=16)
-
-#     # ax.set_zticks([0, 1000, 2000], ["0", "1k", "2k"], fontsize=15)
-#     max_z = np.max(zdata)
-#     if max_z < 1000:
-#         ax.set_zticks([0, max_z/2, max_z], ["0", f"{int(max_z/2)}", f"{int(max_z)}"], fontsize=15)
-#     else:
-#         ax.set_zticks([0, 1000, 2000], ["0", "1k", "2k"], fontsize=15)
-
-#     # Update the zlim based on data
-#     ax.set_zlim(0, max(2400, max_z * 1.1))
-#     # ax.set_yticks([1415, 2533], [1415, 2533], fontsize=15, fontweight="heavy")
-#     if "pythia" in model_name.lower() or num_channels < 1000:
-#         print(f"num channels: {num_channels}")
-#         # For smaller models, use actual channel count
-#         if num_channels <= 10:
-#             yticks = list(range(num_channels))
-#         else:
-#             yticks = [0, num_channels // 2, num_channels - 1]
-#         ax.set_yticks(yticks, [str(y) for y in yticks], fontsize=15, fontweight="heavy")
-#     else:
-#         # For larger models use the original approach
-#         ax.set_yticks([1415, 2533], [1415, 2533], fontsize=15, fontweight="heavy")
-#     ax.get_xticklabels()[0].set_weight("heavy")
-
-#     if seq_id in [0, 1]:
-#         ax.get_xticklabels()[3].set_weight("heavy")
-
-#     ax.set_title(MODEL_TITLE_DICT[model_name], fontsize=18, fontweight="bold", y=1.015)
-
-#     plt.setp(ax.get_xticklabels(), rotation=50, ha="right", va="center",
-#          rotation_mode="anchor")
-#     plt.setp(ax.get_yticklabels(), ha="left",
-#          rotation_mode="anchor")
-
-#     ax.tick_params(axis='x', which='major', pad=-4)
-#     ax.tick_params(axis='y', which='major', pad=-5)
-#     ax.tick_params(axis='z', which='major', pad=-1)
-#     #ax.set_zlim(0,2400)
 
 def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
     num_tokens = len(obj[f"seq"])
@@ -175,16 +115,6 @@ def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
     # Add grid for better visibility
     ax.grid(True)
 
-# def plot_3d_feat(obj, layer_id, model_name, savedir):
-#     fig = plt.figure(figsize=(14,6))
-#     fig.tight_layout() # Or equivalently,  "plt.tight_layout()"
-#     plt.subplots_adjust(wspace=0.13)
-
-#     # for i in range(3):
-#     ax = fig.add_subplot(1,1, 1, projection='3d')
-#     plot_3d_feat_sub(ax, obj, 0, layer_id, model_name)
-#     plt.savefig(os.path.join(savedir, f"{model_name}_layer_{layer_id+1}.png"), bbox_inches="tight", dpi=200)
-
 
 def plot_3d_feat(obj, layer_id, model_name, savedir):
     # Create main 3D visualization
@@ -236,6 +166,7 @@ def plot_layer_ax_sub(ax, mean, model_name):
     ax.tick_params(axis='y', which='major', pad=0.4)
     ax.grid(axis='x', color='0.75')
 
+
 def plot_layer_ax(obj, model_name, savedir):
     fig, axs = plt.subplots(nrows=1, ncols=1, figsize=(7.5, 4.5))
     fig.tight_layout() # Or equivalently,  "plt.tight_layout()"
@@ -280,6 +211,7 @@ def plot_attn(attn_logits, model_name, layer_id, savedir):
 
     plot_attn_sub(axs, corr, model_name, layer_id)
     plt.savefig(os.path.join(savedir, f"{model_name}_layer{layer_id+1}.pdf"), bbox_inches="tight", dpi=200)
+
 
 def plot_heatmap_feat(obj, layer_id, model_name, savedir):
     """Create a 2D heatmap visualization for small models"""
