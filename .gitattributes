@@ -1,0 +1,6 @@
+pythia_410m_layer_1.png filter=lfs diff=lfs merge=lfs -text
+pythia_70m_layer_1.png filter=lfs diff=lfs merge=lfs -text
+mistral_7b_layer_1.png filter=lfs diff=lfs merge=lfs -text
+pythia_14m_layer_1.png filter=lfs diff=lfs merge=lfs -text
+pythia_160m_layer_1.png filter=lfs diff=lfs merge=lfs -text
+pythia_1b_layer_1.png filter=lfs diff=lfs merge=lfs -text
