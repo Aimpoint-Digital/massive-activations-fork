@@ -23,7 +23,7 @@ MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B",
         "gpt2": "GPT-2", "gpt2_large": "GPT-2-Large", "gpt2_xl": "GPT-2-XL", "gpt2_medium": "GPT-2-Medium",
         "mistral_moe_instruct": "Mixtral-8x7B-Instruct", "mistral_7b_instruct": "Mistral-7B-Instruct",
         "pythia_14m": "Pythia-14M", "pythia_70m": "Pythia-70M", "pythia_160m": "Pythia-160M",
-        "pythia_410m": "Pythia-410M", 
+        "pythia_400m": "Pythia-400M", 
         "pythia_1b": "Pythia-1B",
         "pythia_1.4b": "Pythia-1.4B",
         "pythia_2.8b": "Pythia-2.8B",
@@ -32,7 +32,7 @@ MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B",
 }
 
 
-def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
+def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name, revision=""):
     num_tokens = len(obj[f"seq"])
     num_channels = obj[f"{layer_id}"].shape[2]
     inp_seq = obj[f"seq"]
@@ -97,6 +97,9 @@ def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
         title = f"{MODEL_TITLE_DICT[model_name]} (scaled ×{scale_factor:.1f})"
     else:
         title = MODEL_TITLE_DICT[model_name]
+
+    if revision:
+        title += f" (Revision {revision})"
     
     ax.set_title(title, fontsize=18, fontweight="bold", y=1.015)
     
@@ -116,7 +119,7 @@ def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name):
     ax.grid(True)
 
 
-def plot_3d_feat(obj, layer_id, model_name, savedir):
+def plot_3d_feat(obj, layer_id, model_name, revision, savedir):
     # Create main 3D visualization
     fig = plt.figure(figsize=(14, 6))
     fig.tight_layout()
@@ -131,19 +134,19 @@ def plot_3d_feat(obj, layer_id, model_name, savedir):
     else:
         ax.view_init(elev=20, azim=-70)
     
-    plot_3d_feat_sub(ax, obj, 0, layer_id, model_name)
+    plot_3d_feat_sub(ax, obj, 0, layer_id, model_name, revision=revision)
     
     # Save the 3D visualization
-    plt.savefig(os.path.join(savedir, f"{model_name}_layer_{layer_id+1}.png"), 
+    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer_{layer_id+1}.png"), 
                 bbox_inches="tight", dpi=200)
     plt.close()
     
     # For small models, also create a heatmap visualization
     if "pythia" in model_name.lower():
-        plot_heatmap_feat(obj, layer_id, model_name, savedir)
+        plot_heatmap_feat(obj, layer_id, model_name, savedir, revision=revision)
 
 
-def plot_layer_ax_sub(ax, mean, model_name):
+def plot_layer_ax_sub(ax, mean, model_name, revision=""):
     colors = ["cornflowerblue", "mediumseagreen", "C4", "teal",  "dimgrey"]
 
     x_axis = np.arange(mean.shape[-1])+1
@@ -154,7 +157,11 @@ def plot_layer_ax_sub(ax, mean, model_name):
     ax.plot(x_axis, mean[-1], label=f"Median", color=colors[-1], 
                      linestyle="-",  marker="v", markerfacecolor='none', markersize=5)
 
-    ax.set_title(MODEL_TITLE_DICT[model_name], fontsize=18, fontweight="bold")
+    title = MODEL_TITLE_DICT[model_name]
+    if revision:
+        title += f" (Revision {revision})"
+
+    ax.set_title(title, fontsize=18, fontweight="bold")
 
     num_layers = mean.shape[1]
     xtick_label = [1, num_layers//4, num_layers//2, num_layers*3//4, num_layers]
@@ -167,13 +174,13 @@ def plot_layer_ax_sub(ax, mean, model_name):
     ax.grid(axis='x', color='0.75')
 
 
-def plot_layer_ax(obj, model_name, savedir):
+def plot_layer_ax(obj, model_name, savedir, revision=""):
     fig, axs = plt.subplots(nrows=1, ncols=1, figsize=(7.5, 4.5))
     fig.tight_layout() # Or equivalently,  "plt.tight_layout()"
     plt.subplots_adjust(wspace=0.13)
 
     mean = np.mean(obj,axis=0)
-    plot_layer_ax_sub(axs, mean, model_name)
+    plot_layer_ax_sub(axs, mean, model_name, revision=revision)
     leg = axs.legend(
         loc='center', bbox_to_anchor=(0.5, -0.25),
         ncol=4, fancybox=True, prop={'size': 14}
@@ -181,10 +188,10 @@ def plot_layer_ax(obj, model_name, savedir):
     leg.get_frame().set_edgecolor('silver')
     leg.get_frame().set_linewidth(1.0)
 
-    plt.savefig(os.path.join(savedir, f"{model_name}.png"), bbox_inches="tight", dpi=200)
+    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}.png"), bbox_inches="tight", dpi=200)
 
 
-def plot_attn_sub(ax, corr, model_name, layer_id):
+def plot_attn_sub(ax, corr, model_name, layer_id, revision=""):
     mask = np.zeros_like(corr)
     mask[np.triu_indices_from(mask, k=1)] = True
     sns.heatmap(corr, mask=mask, square=True, ax=ax,
@@ -198,10 +205,13 @@ def plot_attn_sub(ax, corr, model_name, layer_id):
     ax.set(xticklabels=[])
     ax.set(yticklabels=[])
     ax.tick_params(left=False, bottom=False)
-    ax.set_title(f"{MODEL_TITLE_DICT[model_name]}, Layer {layer_id+1}", fontsize=24, fontweight="bold")
+    title = f"{MODEL_TITLE_DICT[model_name]}, Layer {layer_id+1}"
+    if revision:
+        title += f" (Revision {revision})"
+    ax.set_title(title, fontsize=24, fontweight="bold")
 
 
-def plot_attn(attn_logits, model_name, layer_id, savedir):
+def plot_attn(attn_logits, model_name, layer_id, savedir, revision=''):
     fig, axs = plt.subplots(nrows=1, ncols=1, figsize=(8, 4.75))
     fig.tight_layout() # Or equivalently,  "plt.tight_layout()"
     plt.subplots_adjust(wspace=0.15)
@@ -209,11 +219,11 @@ def plot_attn(attn_logits, model_name, layer_id, savedir):
     corr = attn_logits.numpy()[0].mean(0)
     corr = corr.astype("float64")
 
-    plot_attn_sub(axs, corr, model_name, layer_id)
-    plt.savefig(os.path.join(savedir, f"{model_name}_layer{layer_id+1}.pdf"), bbox_inches="tight", dpi=200)
+    plot_attn_sub(axs, corr, model_name, layer_id, revision=revision)
+    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer{layer_id+1}.pdf"), bbox_inches="tight", dpi=200)
 
 
-def plot_heatmap_feat(obj, layer_id, model_name, savedir):
+def plot_heatmap_feat(obj, layer_id, model_name, savedir, revision=''):
     """Create a 2D heatmap visualization for small models"""
     inp_seq = obj[f"seq"]
     inp_seq = [x if x != "<0x0A>" else r"\n" for x in inp_seq]
@@ -276,10 +286,13 @@ def plot_heatmap_feat(obj, layer_id, model_name, savedir):
     cbar2.set_label('Normalized activation (per channel)')
     
     # Main title
-    fig.suptitle(f"{MODEL_TITLE_DICT[model_name]}, Layer {layer_id+1}", fontsize=18)
+    title = f"{MODEL_TITLE_DICT[model_name]}, Layer {layer_id+1}"
+    if revision:
+        title += f" (Revision {revision})"
+    fig.suptitle(title, fontsize=18)
     
     # Adjust layout and save
     plt.tight_layout(rect=[0, 0, 1, 0.95])  # Make room for suptitle
-    plt.savefig(os.path.join(savedir, f"{model_name}_layer_{layer_id+1}_heatmap.png"), 
+    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer_{layer_id+1}_heatmap.png"), 
                 bbox_inches="tight", dpi=200)
     plt.close()
