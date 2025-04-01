@@ -1,6 +1,7 @@
 import argparse
 import os
 from importlib.metadata import version
+import time
 
 import numpy as np
 import torch
@@ -41,8 +42,15 @@ if __name__ == "__main__":
     os.makedirs(args.savedir, exist_ok=True)
     os.makedirs(save_stats_path, exist_ok=True)
 
+    start = time.time()
     model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-    print("use device ", device)
+    print("================================================================")
+    print(f"Took {time.time() - start} seconds to load model")
+    print("  Using device: ", device)
+    print("  Model: ", args.model)
+    print("  Revision: ", args.revision)
+
+    start = time.time()
 
     if args.exp1: ### visualize the output feature of a layer in LLMs
 
@@ -301,3 +309,6 @@ if __name__ == "__main__":
         with open(meta_file, 'w') as f:
             json.dump(meta_data, f, indent=2)
         print(f"Saved metadata to {meta_file}")
+
+
+    print(f"Took {start - time.time()} seconds to do experiment and plots")
