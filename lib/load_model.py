@@ -11,7 +11,7 @@ from .model_dict import MODEL_DICT_LLMs
 def load_llm(args):
     print(f"loading model {args.model}")
     model_name, cache_dir = MODEL_DICT_LLMs[args.model]["model_id"], MODEL_DICT_LLMs[args.model]["cache_dir"]
-    extra_args = {"torch_dtype":torch.float16, "low_cpu_mem_usage": True, "device_map": "auto", "offload_folder": f'~/.cache/huggingface/hub/tmp_{args.model}'}
+    extra_args = {"torch_dtype":torch.float16, "low_cpu_mem_usage": True, "device_map": "auto", "offload_folder": f'{os.path.expanduser("~")}/.cache/huggingface/hub/tmp_{args.model}'}
     if args.access_token:
         extra_args["token"] = args.access_token
 
@@ -42,7 +42,7 @@ def load_llm(args):
         device = torch.device("cuda:0")
     # Check if mac chip is available
     else:
-        device = torch.device("mps")
+        device = torch.device("cpu")
 
     if "mpt_30b" in args.model:
         device = model.hf_device_map["transformer.wte"]
