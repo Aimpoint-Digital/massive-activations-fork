@@ -81,7 +81,7 @@ def evaluate_model_generations(checkpoint_set, base, test_data_path):
         
         # Calculate percentage of correct generations
         total_items = len(checkpoint_results)
-        correct_items = sum(1 for result in checkpoint_results if result['is_correct'])
+        correct_items = sum(1 for result in checkpoint_results if result['is_correct']['is_correct'])
         correctness_percentage = (correct_items / total_items) * 100
         
         # Print percentage of correct generations
@@ -105,7 +105,7 @@ def evaluate_model_generations(checkpoint_set, base, test_data_path):
 
 # Example usage
 if __name__ == "__main__":
-    checkpoint_set = ["step28000"]
+    checkpoint_set = ["step64", "step1000", "step2000", "step4000", "step28000", "step70000"]
     base = "pythia-1b"
     test_data_path = "quantitative_reasoning.json"
     

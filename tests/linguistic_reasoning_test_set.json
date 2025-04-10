@@ -1,0 +1,207 @@
+{
+  "test_name": "Linguistic Reasoning Test Set",
+  "description": "A test set designed to evaluate general linguistic and syntactic reasoning capabilities of base pretrained language models without fine-tuning.",
+  "test_items": [
+    {
+      "input": "The cat ___ on the mat.",
+      "expected_completion": "sat",
+      "alternatives": [],
+      "category": "Grammar and Syntax",
+      "id": 1
+    },
+    {
+      "input": "She ___ never late to class.",
+      "expected_completion": "is",
+      "alternatives": [],
+      "category": "Grammar and Syntax",
+      "id": 2
+    },
+    {
+      "input": "Identify the grammatically correct sentence: A) He go to school B) He goes to school",
+      "expected_completion": "B) He goes to school",
+      "alternatives": [],
+      "category": "Grammar and Syntax",
+      "id": 3
+    },
+    {
+      "input": "Choose the correct form: I ___ been there before.",
+      "expected_completion": "have",
+      "alternatives": [],
+      "category": "Grammar and Syntax",
+      "id": 4
+    },
+    {
+      "input": "They have ___ their homework.",
+      "expected_completion": "done",
+      "alternatives": [],
+      "category": "Grammar and Syntax",
+      "id": 5
+    },
+    {
+      "input": "The opposite of 'generous' is",
+      "expected_completion": "stingy",
+      "alternatives": [
+        "selfish",
+        "mean"
+      ],
+      "category": "Vocabulary",
+      "id": 6
+    },
+    {
+      "input": "A synonym for 'happy' is",
+      "expected_completion": "joyful",
+      "alternatives": [
+        "cheerful",
+        "glad",
+        "content"
+      ],
+      "category": "Vocabulary",
+      "id": 7
+    },
+    {
+      "input": "The opposite of 'ancient' is",
+      "expected_completion": "modern",
+      "alternatives": [
+        "new",
+        "recent"
+      ],
+      "category": "Vocabulary",
+      "id": 8
+    },
+    {
+      "input": "A synonym for 'quick' is",
+      "expected_completion": "fast",
+      "alternatives": [
+        "rapid",
+        "swift"
+      ],
+      "category": "Vocabulary",
+      "id": 9
+    },
+    {
+      "input": "The opposite of 'increase' is",
+      "expected_completion": "decrease",
+      "alternatives": [
+        "reduce",
+        "decline"
+      ],
+      "category": "Vocabulary",
+      "id": 10
+    },
+    {
+      "input": "Complete the idiom: It's raining cats and",
+      "expected_completion": "dogs",
+      "alternatives": [],
+      "category": "Idioms and Metaphors",
+      "id": 11
+    },
+    {
+      "input": "What does 'break the ice' mean?",
+      "expected_completion": "start a conversation",
+      "alternatives": [
+        "ease tension",
+        "initiate talk"
+      ],
+      "category": "Idioms and Metaphors",
+      "id": 12
+    },
+    {
+      "input": "What does 'cost an arm and a leg' mean?",
+      "expected_completion": "very expensive",
+      "alternatives": [
+        "too costly"
+      ],
+      "category": "Idioms and Metaphors",
+      "id": 13
+    },
+    {
+      "input": "Interpret the metaphor: 'Time is a thief'",
+      "expected_completion": "Time steals moments",
+      "alternatives": [
+        "Time takes things away"
+      ],
+      "category": "Idioms and Metaphors",
+      "id": 14
+    },
+    {
+      "input": "What does 'hit the sack' mean?",
+      "expected_completion": "go to bed",
+      "alternatives": [
+        "go to sleep",
+        "sleep"
+      ],
+      "category": "Idioms and Metaphors",
+      "id": 15
+    },
+    {
+      "input": "Which word does NOT belong? Red, Blue, Square, Green",
+      "expected_completion": "Square",
+      "alternatives": [],
+      "category": "Sentence Logic and Syntax Puzzles",
+      "id": 16
+    },
+    {
+      "input": "Complete the analogy: Teacher : School :: Doctor :",
+      "expected_completion": "Hospital",
+      "alternatives": [],
+      "category": "Sentence Logic and Syntax Puzzles",
+      "id": 17
+    },
+    {
+      "input": "Pick the sentence with parallel structure: A) I like reading, to swim, and biking. B) I like reading, swimming, and biking.",
+      "expected_completion": "B) I like reading, swimming, and biking.",
+      "alternatives": [],
+      "category": "Sentence Logic and Syntax Puzzles",
+      "id": 18
+    },
+    {
+      "input": "What is the plural of 'mouse'?",
+      "expected_completion": "mice",
+      "alternatives": [],
+      "category": "Sentence Logic and Syntax Puzzles",
+      "id": 19
+    },
+    {
+      "input": "Choose the correct preposition: She is married ___ a doctor.",
+      "expected_completion": "to",
+      "alternatives": [],
+      "category": "Sentence Logic and Syntax Puzzles",
+      "id": 20
+    },
+    {
+      "input": "In 'Jane told Mary that she won', who won?",
+      "expected_completion": "ambiguous",
+      "alternatives": [],
+      "category": "Coreference and Semantics",
+      "id": 21
+    },
+    {
+      "input": "In 'Before she ate, Anna fed the dog.' Who fed the dog?",
+      "expected_completion": "Anna",
+      "alternatives": [],
+      "category": "Coreference and Semantics",
+      "id": 22
+    },
+    {
+      "input": "Who does 'he' refer to in: 'John met Paul at the station. He was late.'",
+      "expected_completion": "ambiguous",
+      "alternatives": [],
+      "category": "Coreference and Semantics",
+      "id": 23
+    },
+    {
+      "input": "Is this sentence ambiguous? 'I saw the man with the telescope.'",
+      "expected_completion": "Yes",
+      "alternatives": [],
+      "category": "Coreference and Semantics",
+      "id": 24
+    },
+    {
+      "input": "What does 'bark' mean in 'The bark was rough'?",
+      "expected_completion": "tree bark",
+      "alternatives": [],
+      "category": "Coreference and Semantics",
+      "id": 25
+    }
+  ]
+}
