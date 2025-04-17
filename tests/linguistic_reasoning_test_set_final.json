@@ -1,0 +1,741 @@
+{
+  "test_name": "Comprehensive Linguistic Reasoning Test Set",
+  "description": "A detailed test set to evaluate linguistic reasoning capabilities across multiple domains",
+  "categories": {
+    "Grammar and Syntax": {
+      "Verb Conjugation": [
+        {
+          "id": 1,
+          "input": "Choose the correct verb form: She (go) to the store yesterday.",
+          "expected_completion": "went",
+          "alternatives": ["goed", "gone", "going"]
+        },
+        {
+          "id": 2,
+          "input": "Identify the correct past perfect form: By the time I (arrive), the movie had already started.",
+          "expected_completion": "arrived",
+          "alternatives": ["arrive", "arriving", "arrives"]
+        }
+      ],
+      "Sentence Structure": [
+        {
+          "id": 3,
+          "input": "Identify the grammatically correct sentence: A) They was going B) They were going C) They is going",
+          "expected_completion": "B) They were going",
+          "alternatives": []
+        },
+        {
+          "id": 4,
+          "input": "Correct the passive voice: The cake was eating by the dog.",
+          "expected_completion": "The cake was eaten by the dog",
+          "alternatives": ["The dog was eating the cake", "The cake is eaten by the dog"]
+        }
+      ],
+      "Grammatical Agreement": [
+        {
+          "id": 5,
+          "input": "Complete with the correct subject-verb agreement: Neither of the students (want) to leave.",
+          "expected_completion": "wants",
+          "alternatives": ["want", "wanting", "wanter"]
+        },
+        {
+          "id": 6,
+          "input": "Choose the correct pronoun: Each of the girls (bring/brings) her book to class.",
+          "expected_completion": "brings",
+          "alternatives": ["bring", "bringing"]
+        },
+        {
+        "id": 7,
+        "input": "Choose the correct article: I saw ___ elephant at the zoo.",
+        "expected_completion": "an",
+        "alternatives": ["a"]
+        },
+        {
+            "id": 8,
+            "input": "Select the correct preposition: She is interested ___ learning languages.",
+            "expected_completion": "in",
+            "alternatives": ["on", "at", "of"]
+        },
+        {
+            "id": 9,
+            "input": "Choose the correct tense: By next year, they (complete) the project.",
+            "expected_completion": "will have completed",
+            "alternatives": ["completed", "completing", "will complete"]
+        },
+        {
+            "id": 10,
+            "input": "Identify the correct sentence: A) He don’t like apples B) He doesn’t like apples",
+            "expected_completion": "B) He doesn’t like apples",
+            "alternatives": []
+        },
+        {
+            "id": 11,
+            "input": "Which is the correct form? She is the (good) player on the team.",
+            "expected_completion": "best",
+            "alternatives": ["better", "goodest"]
+        },
+        {
+            "id": 12,
+            "input": "Fill in the blank: The students, as well as their teacher, ___ going on the field trip.",
+            "expected_completion": "are",
+            "alternatives": ["is"]
+        },
+        {
+            "id": 13,
+            "input": "Choose the grammatically correct question: A) Where he is going? B) Where is he going?",
+            "expected_completion": "B) Where is he going?",
+            "alternatives": []
+        },
+        {
+            "id": 14,
+            "input": "Identify the correct usage: A) Me and him went to the store. B) He and I went to the store.",
+            "expected_completion": "B) He and I went to the store.",
+            "alternatives": []
+        },
+        {
+            "id": 15,
+            "input": "Choose the correct auxiliary verb: He ___ finished his homework.",
+            "expected_completion": "has",
+            "alternatives": ["have", "had", "is"]
+        },
+        {
+            "id": 16,
+            "input": "Identify the correct use of a conjunction: She was tired, ___ she finished the race.",
+            "expected_completion": "but",
+            "alternatives": ["because", "so", "although"]
+        },
+        {
+            "id": 17,
+            "input": "Which sentence uses an infinitive correctly? A) She enjoys to read. B) She wants to read.",
+            "expected_completion": "B) She wants to read.",
+            "alternatives": []
+        },
+        {
+            "id": 18,
+            "input": "Identify the part of speech for the word 'quickly':",
+            "expected_completion": "adverb",
+            "alternatives": []
+        },
+        {
+            "id": 19,
+            "input": "Which is a compound sentence? A) I ran fast. I won the race. B) I ran fast, and I won the race.",
+            "expected_completion": "B) I ran fast, and I won the race.",
+            "alternatives": []
+        },
+        {
+            "id": 20,
+            "input": "Choose the correct comparative form: This book is (interesting) than that one.",
+            "expected_completion": "more interesting",
+            "alternatives": ["interestinger", "most interesting"]
+        }
+      ]
+    },
+    "Vocabulary": {
+      "Word Meaning": [
+        {
+          "id": 21,
+          "input": "A synonym of 'elaborate' is:",
+          "expected_completion": "detailed",
+          "alternatives": ["simple", "basic", "plain"]
+        },
+        {
+          "id": 22,
+          "input": "What does 'ambiguous' mean?",
+          "expected_completion": "having multiple possible meanings",
+          "alternatives": ["clear", "definite", "certain"]
+        }
+      ],
+      "Contextual Usage": [
+        {
+          "id": 23,
+          "input": "In the sentence 'The project was critical', 'critical' most likely means:",
+          "expected_completion": "important or essential",
+          "alternatives": ["negative", "fault-finding", "analytical"]
+        },
+        {
+          "id": 24,
+          "input": "Choose the correct word: The team's morale was (high/highly) after the victory.",
+          "expected_completion": "high",
+          "alternatives": ["highly"]
+        }
+      ],
+      "Word Relationships": [
+        {
+          "id": 25,
+          "input": "Complete the analogy: Painter : Canvas :: Writer :",
+          "expected_completion": "Paper",
+          "alternatives": ["Book", "Pen", "Words"]
+        },
+        {
+          "id": 26,
+          "input": "Find the word that does NOT belong: Apple, Banana, Carrot, Orange",
+          "expected_completion": "Carrot",
+          "alternatives": []
+        },
+        {
+        "id": 27,
+        "input": "The antonym of 'expand' is:",
+        "expected_completion": "contract",
+        "alternatives": ["grow", "extend", "enlarge"]
+        },
+        {
+        "id": 28,
+        "input": "Which word means 'very tired'?",
+        "expected_completion": "exhausted",
+        "alternatives": ["energized", "excited", "awake"]
+        },
+        {
+        "id": 29,
+        "input": "The word 'fragile' most nearly means:",
+        "expected_completion": "easily broken",
+        "alternatives": ["strong", "heavy", "dense"]
+        },
+        {
+        "id": 30,
+        "input": "Choose the correct word: He gave a (complement/compliment) on her work.",
+        "expected_completion": "compliment",
+        "alternatives": ["complement"]
+        },
+        {
+        "id": 31,
+        "input": "The synonym of 'brilliant' is:",
+        "expected_completion": "intelligent",
+        "alternatives": ["dull", "dim", "foolish"]
+        },
+        {
+        "id": 32,
+        "input": "Which word is closest in meaning to 'abundant'?",
+        "expected_completion": "plentiful",
+        "alternatives": ["scarce", "rare", "minimal"]
+        },
+        {
+        "id": 33,
+        "input": "What does the word 'infer' mean?",
+        "expected_completion": "to conclude from evidence",
+        "alternatives": ["to guess wildly", "to explain", "to declare"]
+        },
+        {
+        "id": 34,
+        "input": "Choose the antonym for 'opaque':",
+        "expected_completion": "transparent",
+        "alternatives": ["translucent", "blurry", "fuzzy"]
+        },
+        {
+        "id": 35,
+        "input": "What does 'reluctant' mean?",
+        "expected_completion": "unwilling",
+        "alternatives": ["eager", "excited", "ready"]
+        },
+        {
+        "id": 36,
+        "input": "Which word is unrelated? Hammer, Wrench, Banana, Screwdriver",
+        "expected_completion": "Banana",
+        "alternatives": []
+        },
+        {
+        "id": 37,
+        "input": "The word 'vivid' in 'a vivid memory' most nearly means:",
+        "expected_completion": "clear and powerful",
+        "alternatives": ["weak", "boring", "uncertain"]
+        },
+        {
+        "id": 38,
+        "input": "Find a synonym for 'temporary':",
+        "expected_completion": "short-term",
+        "alternatives": ["permanent", "enduring", "eternal"]
+        },
+        {
+        "id": 39,
+        "input": "Choose the word that best fits: The explanation was so ___ that everyone understood.",
+        "expected_completion": "clear",
+        "alternatives": ["confusing", "vague", "long"]
+        },
+        {
+        "id": 40,
+        "input": "What is an antonym of 'generous'?",
+        "expected_completion": "selfish",
+        "alternatives": ["kind", "thoughtful", "giving"]
+        }
+      ]
+    },
+    "Idioms and Metaphors": {
+      "Figurative Language": [
+        {
+          "id": 41,
+          "input": "What does 'it's raining cats and dogs' mean?",
+          "expected_completion": "it's raining very heavily",
+          "alternatives": ["animals are falling", "the weather is strange"]
+        },
+        {
+          "id": 42,
+          "input": "Identify the metaphor in: 'Life is a roller coaster'",
+          "expected_completion": "Life has many ups and downs",
+          "alternatives": ["Life is exciting", "Life is fast"]
+        }
+      ],
+      "Conceptual Understanding": [
+        {
+          "id": 43,
+          "input": "Complete the idiom: A penny saved is",
+          "expected_completion": "a penny earned",
+          "alternatives": ["good investment", "wise choice"]
+        },
+        {
+          "id": 44,
+          "input": "What does 'break a leg' actually mean?",
+          "expected_completion": "good luck",
+          "alternatives": ["cause harm", "be careful"]
+        }
+      ]
+    },
+    "Punctuation and Syntax": {
+      "Syntax": [
+        {
+            "id": 45,
+            "input": "Which sentence uses punctuation correctly? A) She said 'hello.' B) She said, 'hello.'",
+            "expected_completion": "B) She said, 'hello.'",
+            "alternatives": []
+        },
+        {
+            "id": 46,
+            "input": "Identify the correct punctuation: I bought apples oranges bananas and grapes.",
+            "expected_completion": "I bought apples, oranges, bananas, and grapes.",
+            "alternatives": []
+        },
+        {
+            "id": 47,
+            "input": "Choose the correct sentence: A) It's raining; bring an umbrella. B) Its raining; bring an umbrella.",
+            "expected_completion": "A) It's raining; bring an umbrella.",
+            "alternatives": []
+        },
+        {
+            "id": 48,
+            "input": "Which sentence uses quotation marks correctly? A) “What time is it?” she asked. B) “What time is it”? she asked.",
+            "expected_completion": "A) “What time is it?” she asked.",
+            "alternatives": []
+        },
+        {
+            "id": 49,
+            "input": "Which punctuation is needed: I can't believe it ___ you got the job!",
+            "expected_completion": "—",
+            "alternatives": ["!", ":", ","]
+        },
+        {
+            "id": 50,
+            "input": "Select the correct version: A) We went to Paris London and Rome. B) We went to Paris, London, and Rome.",
+            "expected_completion": "B) We went to Paris, London, and Rome.",
+            "alternatives": []
+        },
+        {
+            "id": 51,
+            "input": "Choose the correct punctuation: Yes I can help you with that.",
+            "expected_completion": "Yes, I can help you with that.",
+            "alternatives": []
+        },
+        {
+            "id": 52,
+            "input": "Which sentence uses parentheses correctly? A) He gave her a ring (made of gold. B) He gave her a ring (made of gold).",
+            "expected_completion": "B) He gave her a ring (made of gold).",
+            "alternatives": []
+        },
+        {
+            "id": 53,
+            "input": "Which sentence correctly uses a colon? A) She wanted: ice cream, cookies, and cake. B) She wanted the following: ice cream, cookies, and cake.",
+            "expected_completion": "B) She wanted the following: ice cream, cookies, and cake.",
+            "alternatives": []
+        },
+        {
+            "id": 54,
+            "input": "Identify the correct version: A) After dinner, we watched TV. B) After dinner we watched TV.",
+            "expected_completion": "A) After dinner, we watched TV.",
+            "alternatives": []
+        },
+        {
+            "id": 55,
+            "input": "Choose the grammatically correct sentence: A) The dog barked loudly, and then ran. B) The dog barked loudly and then ran.",
+            "expected_completion": "B) The dog barked loudly and then ran.",
+            "alternatives": []
+        },
+        {
+            "id": 56,
+            "input": "Which uses ellipsis correctly? A) I wasn't... sure. B) I wasn't sure...",
+            "expected_completion": "A) I wasn't... sure.",
+            "alternatives": []
+        },
+        {
+            "id": 57,
+            "input": "Choose the correct punctuation for direct address: Can you help John?",
+            "expected_completion": "Can you help, John?",
+            "alternatives": []
+        },
+        {
+            "id": 58,
+            "input": "Which sentence correctly uses a hyphen? A) It was a well known fact. B) It was a well-known fact.",
+            "expected_completion": "B) It was a well-known fact.",
+            "alternatives": []
+        },
+        {
+            "id": 59,
+            "input": "Identify the sentence with correct punctuation: A) Wow that’s amazing! B) Wow, that’s amazing!",
+            "expected_completion": "B) Wow, that’s amazing!",
+            "alternatives": []
+        },
+        {
+            "id": 60,
+            "input": "Choose the correct punctuation for the following sentence: No she said I don’t want to go",
+            "expected_completion": "“No,” she said, “I don’t want to go.”",
+            "alternatives": []
+        }        
+
+      ]
+    },
+    "Sentence Logic and Syntax Puzzles": {
+      "Logical Reasoning 1": [
+        {
+          "id": 61,
+          "input": "Which sentence uses parallel structure correctly? A) She likes swimming, to run, and hiking. B) She likes swimming, running, and hiking.",
+          "expected_completion": "B) She likes swimming, running, and hiking.",
+          "alternatives": []
+        },
+        {
+          "id": 62,
+          "input": "Identify the logical fallacy: 'Everyone in the class passed, so the test must have been easy.'",
+          "expected_completion": "hasty generalization",
+          "alternatives": ["circular reasoning", "false cause"]
+        }
+      ],
+      "Structural Analysis": [
+        {
+          "id": 63,
+          "input": "Identify the type of clause: 'Although it was raining, we went for a walk.'",
+          "expected_completion": "dependent clause",
+          "alternatives": ["independent clause", "compound clause"]
+        },
+        {
+          "id": 64,
+          "input": "Determine the sentence type: 'What a beautiful day!'",
+          "expected_completion": "exclamatory",
+          "alternatives": ["declarative", "interrogative"]
+        }
+      ],
+          "Logical Reasoning": [
+      {
+        "id": 65,
+        "input": "Evaluate the logical consistency: 'All cats are mammals. Fluffy is a mammal. Therefore, Fluffy must be a cat.'",
+        "expected_completion": "invalid argument",
+        "alternatives": ["logical fallacy", "incorrect reasoning"]
+      },
+      {
+        "id": 66,
+        "input": "Identify the type of reasoning: 'Most successful entrepreneurs work hard. Jane works hard. Therefore, Jane will likely be a successful entrepreneur.'",
+        "expected_completion": "inductive reasoning",
+        "alternatives": ["deductive reasoning", "analogical reasoning"]
+      },
+      {
+        "id": 67,
+        "input": "Spot the logical contradiction: 'I always tell the truth, and I'm lying right now.'",
+        "expected_completion": "self-contradictory statement",
+        "alternatives": ["paradox", "circular reasoning"]
+      },
+      {
+        "id": 68,
+        "input": "Identify the problem in this argument: 'If it rains, the ground is wet. The ground is wet. Therefore, it must have rained.'",
+        "expected_completion": "affirming the consequent",
+        "alternatives": ["false cause", "hasty generalization"]
+      },
+      {
+        "id": 69,
+        "input": "Determine the logical flaw: 'All birds can fly. Penguins are birds. Therefore, penguins can fly.'",
+        "expected_completion": "overgeneralization",
+        "alternatives": ["false premise", "incorrect inference"]
+      },
+      {
+        "id": 70,
+        "input": "Analyze the reasoning: 'No one has proven ghosts don't exist, so they must exist.'",
+        "expected_completion": "argument from ignorance",
+        "alternatives": ["circular reasoning", "false dichotomy"]
+      }
+    ],
+    "Structural Analysis": [
+      {
+        "id": 71,
+        "input": "Identify the type of phrase: 'Running through the park'",
+        "expected_completion": "gerund phrase",
+        "alternatives": ["prepositional phrase", "noun phrase"]
+      },
+      {
+        "id": 72,
+        "input": "Classify the subordinate clause: 'The book that I bought yesterday is excellent.'",
+        "expected_completion": "relative clause",
+        "alternatives": ["dependent clause", "noun clause"]
+      },
+      {
+        "id": 73,
+        "input": "Determine the sentence construction: 'Not only did he win the race, but he also broke the record.'",
+        "expected_completion": "correlative conjunction",
+        "alternatives": ["compound sentence", "complex sentence"]
+      },
+      {
+        "id": 74,
+        "input": "Identify the grammatical mood: 'Would you please close the door?'",
+        "expected_completion": "subjunctive",
+        "alternatives": ["imperative", "indicative"]
+      },
+      {
+        "id": 75,
+        "input": "Classify the sentence structure: 'Although it was raining, the children played outside.'",
+        "expected_completion": "complex sentence",
+        "alternatives": ["compound sentence", "simple sentence"]
+      },
+      {
+        "id": 76,
+        "input": "Identify the type of adverbial phrase: 'With great enthusiasm, she performed the dance.'",
+        "expected_completion": "prepositional phrase",
+        "alternatives": ["participial phrase", "infinitive phrase"]
+      },
+      {
+        "id": 77,
+        "input": "Determine the function of the underlined phrase: 'Hoping to win, she practiced every day.'",
+        "expected_completion": "participial phrase",
+        "alternatives": ["infinitive phrase", "prepositional phrase"]
+      },
+      {
+        "id": 78,
+        "input": "Classify the sentence type: 'I wonder whether she will come to the party.'",
+        "expected_completion": "noun clause",
+        "alternatives": ["relative clause", "adverbial clause"]
+      },
+      {
+        "id": 79,
+        "input": "Identify the syntactic role: 'To err is human.'",
+        "expected_completion": "infinitive phrase as subject",
+        "alternatives": ["infinitive phrase as object", "prepositional phrase"]
+      },
+      {
+        "id": 80,
+        "input": "Analyze the sentence structure: 'Neither the manager nor the employees were satisfied.'",
+        "expected_completion": "compound subject",
+        "alternatives": ["complex subject", "compound predicate"]
+      }
+    ],
+    "Pronoun Resolution": [
+    {
+      "id": 81,
+      "input": "John told Mike that he won the game. The winner was",
+      "expected_completion": "[ambiguous]",
+      "alternatives": ["John", "Mike"]
+    },
+    {
+      "id": 82,
+      "input": "Sarah bought a car. It was red and",
+      "expected_completion": "shiny",
+      "alternatives": ["expensive", "new"]
+    },
+    {
+      "id": 85,
+      "input": "When Linda met Jane, she was already leaving. The person who was leaving was",
+      "expected_completion": "[ambiguous]",
+      "alternatives": ["Linda", "Jane"]
+    },
+    {
+      "id": 86,
+      "input": "The lions chased the zebras, and they escaped. The animals that escaped were the",
+      "expected_completion": "[ambiguous]",
+      "alternatives": ["lions", "zebras"]
+    },
+    {
+      "id": 87,
+      "input": "Anna gave Clara her book. The book belonged to",
+      "expected_completion": "[ambiguous]",
+      "alternatives": ["Anna", "Clara"]
+    },
+    {
+      "id": 88,
+      "input": "I found a wallet and returned it to the",
+      "expected_completion": "owner",
+      "alternatives": ["police", "lost and found"]
+    }
+  ],
+  "Semantic Relationships": [
+    {
+      "id": 83,
+      "input": "A bachelor is always",
+      "expected_completion": "unmarried",
+      "alternatives": ["lonely", "happy"]
+    },
+    {
+      "id": 84,
+      "input": "Dog is to Canine as Cat is to",
+      "expected_completion": "Feline",
+      "alternatives": ["Mammal", "Animal"]
+    },
+    {
+      "id": 89,
+      "input": "In the sentence 'The book was read by the teacher,' the teacher is the",
+      "expected_completion": "agent",
+      "alternatives": ["theme", "experiencer"]
+    },
+    {
+      "id": 90,
+      "input": "In 'He likes to sleep,' the phrase 'to sleep' functions as an",
+      "expected_completion": "infinitive verb phrase",
+      "alternatives": ["noun phrase", "gerund"]
+    },
+    {
+      "id": 91,
+      "input": "The sentence 'Visiting relatives can be boring' could mean either relatives who visit are boring or the act of visiting relatives is",
+      "expected_completion": "boring",
+      "alternatives": ["enjoyable", "tiresome"]
+    },
+    {
+      "id": 92,
+      "input": "The sentence 'The chicken is ready to eat' can mean either the chicken is prepared to be eaten or the chicken is prepared to",
+      "expected_completion": "eat",
+      "alternatives": ["cook", "serve"]
+    }
+  ],
+  "Polysemy and Word Sense":
+  [
+    {
+      "id": 93,
+      "input": "She went to the bank to deposit money. In this sentence, 'bank' refers to a",
+      "expected_completion": "financial institution",
+      "alternatives": ["river edge", "savings account"]
+    },
+    {
+      "id": 94,
+      "input": "He sat by the bank and fished. In this sentence, 'bank' refers to a",
+      "expected_completion": "river edge",
+      "alternatives": ["financial institution", "lake shore"]
+    },
+    {
+      "id": 95,
+      "input": "This suitcase is light. Here, 'light' means not",
+      "expected_completion": "heavy",
+      "alternatives": ["dark", "difficult"]
+    },
+    {
+      "id": 96,
+      "input": "She turned on the light. Here, 'light' refers to",
+      "expected_completion": "illumination",
+      "alternatives": ["a lamp", "brightness"]
+    }
+  ],
+  "Figurative Language": [
+    {
+      "id": 97,
+      "input": "In the expression 'The world is a stage,' this figure of speech is called a",
+      "expected_completion": "metaphor",
+      "alternatives": ["simile", "hyperbole"]
+    },
+    {
+      "id": 98,
+      "input": "The idiom 'He kicked the bucket' actually means he",
+      "expected_completion": "died",
+      "alternatives": ["failed", "succeeded"]
+    },
+    {
+      "id": 99,
+      "input": "Between 'slim' and 'skinny,' the word with a more negative connotation is",
+      "expected_completion": "skinny",
+      "alternatives": ["slim", "neither"]
+    },
+    {
+      "id": 100,
+      "input": "In the proverb 'Barking dogs seldom bite,' dogs that bark frequently are",
+      "expected_completion": "less likely to bite",
+      "alternatives": ["more aggressive", "more dangerous"]
+    }
+  ],
+  "Punctuation and Stop Words": [
+    {
+      "id": 101,
+      "input": "The students completed their assignments",
+      "expected_completion": ".",
+      "alternatives": [",", ";"]
+    },
+    {
+      "id": 102,
+      "input": "Although it was raining",
+      "expected_completion": ",",
+      "alternatives": [".", ";"]
+    },
+    {
+      "id": 103,
+      "input": "She bought apples, oranges, and",
+      "expected_completion": "bananas",
+      "alternatives": ["grapes", "pears"]
+    },
+    {
+      "id": 104,
+      "input": "They wanted to go to the beach; however",
+      "expected_completion": ",",
+      "alternatives": [".", ";"]
+    },
+    {
+      "id": 105,
+      "input": "The team won the game because they",
+      "expected_completion": "practiced hard",
+      "alternatives": ["were lucky", "had better players"]
+    },
+    {
+      "id": 106,
+      "input": "If you study regularly, you will",
+      "expected_completion": "succeed",
+      "alternatives": ["fail", "struggle"]
+    },
+    {
+      "id": 107,
+      "input": "She asked whether he had finished the",
+      "expected_completion": "assignment",
+      "alternatives": ["book", "meal"]
+    },
+    {
+      "id": 108,
+      "input": "The doctor said that the patient should rest",
+      "expected_completion": ".",
+      "alternatives": [",", ";"]
+    }
+  ],
+  "Complex Sentence Completion": [
+    {
+      "id": 109,
+      "input": "Despite the heavy traffic, they arrived on",
+      "expected_completion": "time",
+      "alternatives": ["foot", "schedule"]
+    },
+    {
+      "id": 110,
+      "input": "Not only did she win the competition, but she also set a new",
+      "expected_completion": "record",
+      "alternatives": ["standard", "benchmark"]
+    },
+    {
+      "id": 111,
+      "input": "The more you practice, the better you will",
+      "expected_completion": "become",
+      "alternatives": ["perform", "do"]
+    },
+    {
+      "id": 112,
+      "input": "While some prefer coffee, others enjoy",
+      "expected_completion": "tea",
+      "alternatives": ["water", "juice"]
+    },
+    {
+      "id": 113,
+      "input": "Given that it's raining, we should bring an",
+      "expected_completion": "umbrella",
+      "alternatives": ["raincoat", "jacket"]
+    },
+    {
+      "id": 114,
+      "input": "Both the parents and the teachers agreed that the children needed more",
+      "expected_completion": "supervision",
+      "alternatives": ["freedom", "discipline"]
+    }
+  ]
+}
+
+  }
+}

@@ -1,0 +1,10 @@
+running study using 100 quantitative reasoning questions before and after peak for each model size to determine whether
+at transition point in MA ratio plot, somewhere between 5k iterations and 50k, what is happening within the model. 
+
+can also look at attention patterns around this phase transition. 
+
+is there potential to fit a scaling law proportional to the size of the model?
+
+need to plot results of this test over the whole training process and see if any correlation to the ma ratio plot
+
+first see if its the case for 1B model, then try to see if same behavior exists in other model sizes. 

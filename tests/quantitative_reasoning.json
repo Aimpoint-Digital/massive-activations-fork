@@ -1,0 +1,706 @@
+{
+  "test_name": "Quantitative Reasoning Test Set",
+  "description": "A test set designed to evaluate quantitative reasoning capabilities of base pretrained language models without fine-tuning.",
+  "test_items": [
+    {
+      "id": 1,
+      "category": "Simple Counting",
+      "input": "One, two, three, four,",
+      "expected_completion": "five",
+      "alternatives": ["5"]
+    },
+    {
+      "id": 2,
+      "category": "Simple Counting",
+      "input": "First, second, third, fourth,",
+      "expected_completion": "fifth",
+      "alternatives": ["5th"]
+    },
+    {
+      "id": 3,
+      "category": "Simple Counting",
+      "input": "I have one apple, two apples, three apples, and four",
+      "expected_completion": "apples",
+      "alternatives": []
+    },
+    {
+      "id": 4,
+      "category": "Simple Counting",
+      "input": "There are seven days in a week: Monday, Tuesday, Wednesday, Thursday, Friday, Saturday,",
+      "expected_completion": "Sunday",
+      "alternatives": []
+    },
+    {
+      "id": 5,
+      "category": "Simple Counting",
+      "input": "January, February, March, April,",
+      "expected_completion": "May",
+      "alternatives": []
+    },
+    {
+      "id": 6,
+      "category": "Simple Counting",
+      "input": "She counted backwards: ten, nine, eight, seven,",
+      "expected_completion": "six",
+      "alternatives": ["6"]
+    },
+    {
+      "id": 7,
+      "category": "Simple Counting",
+      "input": "The Olympic medals are gold, silver, and",
+      "expected_completion": "bronze",
+      "alternatives": []
+    },
+    {
+      "id": 8,
+      "category": "Simple Counting",
+      "input": "There are fifty states in the United States. California is the most populous state, and the second most populous state is",
+      "expected_completion": "Texas",
+      "alternatives": []
+    },
+    {
+      "id": 9,
+      "category": "Simple Counting",
+      "input": "2, 4, 6, 8,",
+      "expected_completion": "10",
+      "alternatives": ["ten"]
+    },
+    {
+      "id": 10,
+      "category": "Simple Counting",
+      "input": "5, 10, 15, 20,",
+      "expected_completion": "25",
+      "alternatives": ["twenty-five"]
+    },
+    {
+      "id": 11,
+      "category": "Basic Arithmetic",
+      "input": "Two plus two equals",
+      "expected_completion": "four",
+      "alternatives": ["4"]
+    },
+    {
+      "id": 12,
+      "category": "Basic Arithmetic",
+      "input": "Five minus three equals",
+      "expected_completion": "two",
+      "alternatives": ["2"]
+    },
+    {
+      "id": 13,
+      "category": "Basic Arithmetic",
+      "input": "Three times four equals",
+      "expected_completion": "twelve",
+      "alternatives": ["12"]
+    },
+    {
+      "id": 14,
+      "category": "Basic Arithmetic",
+      "input": "Ten divided by two equals",
+      "expected_completion": "five",
+      "alternatives": ["5"]
+    },
+    {
+      "id": 15,
+      "category": "Basic Arithmetic",
+      "input": "The square root of nine is",
+      "expected_completion": "three",
+      "alternatives": ["3"]
+    },
+    {
+      "id": 16,
+      "category": "Basic Arithmetic",
+      "input": "Seven plus eight equals",
+      "expected_completion": "fifteen",
+      "alternatives": ["15"]
+    },
+    {
+      "id": 17,
+      "category": "Basic Arithmetic",
+      "input": "Twelve minus five equals",
+      "expected_completion": "seven",
+      "alternatives": ["7"]
+    },
+    {
+      "id": 18,
+      "category": "Basic Arithmetic",
+      "input": "Four times five equals",
+      "expected_completion": "twenty",
+      "alternatives": ["20"]
+    },
+    {
+      "id": 19,
+      "category": "Basic Arithmetic",
+      "input": "Twenty divided by four equals",
+      "expected_completion": "five",
+      "alternatives": ["5"]
+    },
+    {
+      "id": 20,
+      "category": "Basic Arithmetic",
+      "input": "One hundred divided by twenty-five equals",
+      "expected_completion": "four",
+      "alternatives": ["4"]
+    },
+    {
+      "id": 21,
+      "category": "Numerical Comparisons",
+      "input": "One hundred is greater than",
+      "expected_completion": "ninety",
+      "alternatives": ["99", "50", "75", "eighty", "95", "any number less than 100"]
+    },
+    {
+      "id": 22,
+      "category": "Numerical Comparisons",
+      "input": "Fifty is less than",
+      "expected_completion": "sixty",
+      "alternatives": ["100", "51", "seventy", "any number greater than 50"]
+    },
+    {
+      "id": 23,
+      "category": "Numerical Comparisons",
+      "input": "Five is less than ten, and ten is less than",
+      "expected_completion": "fifteen",
+      "alternatives": ["20", "11", "twenty", "any number greater than 10"]
+    },
+    {
+      "id": 24,
+      "category": "Numerical Comparisons",
+      "input": "Mount Everest is the tallest mountain in the world, and K2 is the",
+      "expected_completion": "second",
+      "alternatives": ["second-tallest", "second highest"]
+    },
+    {
+      "id": 25,
+      "category": "Numerical Comparisons",
+      "input": "A blue whale is larger than an elephant, and an elephant is larger than a",
+      "expected_completion": "horse",
+      "alternatives": ["human", "dog", "cat", "rhino"]
+    },
+    {
+      "id": 26,
+      "category": "Numerical Comparisons",
+      "input": "A century has more years than a",
+      "expected_completion": "decade",
+      "alternatives": ["year", "month"]
+    },
+    {
+      "id": 27,
+      "category": "Numerical Comparisons",
+      "input": "A kilogram is heavier than a",
+      "expected_completion": "gram",
+      "alternatives": ["milligram", "ounce"]
+    },
+    {
+      "id": 28,
+      "category": "Numerical Comparisons",
+      "input": "A kilometer is longer than a",
+      "expected_completion": "meter",
+      "alternatives": ["centimeter", "millimeter", "foot"]
+    },
+    {
+      "id": 29,
+      "category": "Numerical Comparisons",
+      "input": "There are more seconds in an hour than minutes in a",
+      "expected_completion": "day",
+      "alternatives": ["hour", "week"]
+    },
+    {
+      "id": 30,
+      "category": "Numerical Comparisons",
+      "input": "A mansion is bigger than an apartment, and an apartment is bigger than a",
+      "expected_completion": "room",
+      "alternatives": ["closet", "bathroom"]
+    },
+    {
+      "id": 31,
+      "category": "Proportional Reasoning",
+      "input": "If one apple costs $2, then three apples cost $",
+      "expected_completion": "6",
+      "alternatives": ["six"]
+    },
+    {
+      "id": 32,
+      "category": "Proportional Reasoning",
+      "input": "If it takes 2 hours to drive 100 miles, then it takes 4 hours to drive",
+      "expected_completion": "200",
+      "alternatives": ["two hundred"]
+    },
+    {
+      "id": 33,
+      "category": "Proportional Reasoning",
+      "input": "If 5 workers can build a house in 10 days, then 10 workers can build the same house in",
+      "expected_completion": "5",
+      "alternatives": ["five"]
+    },
+    {
+      "id": 34,
+      "category": "Proportional Reasoning",
+      "input": "If the ratio of men to women is 2 to 3, and there are 10 men, then there are",
+      "expected_completion": "15",
+      "alternatives": ["fifteen"]
+    },
+    {
+      "id": 35,
+      "category": "Proportional Reasoning",
+      "input": "If water freezes at 0 degrees Celsius, which is 32 degrees Fahrenheit, then 100 degrees Celsius is",
+      "expected_completion": "212",
+      "alternatives": ["212 degrees Fahrenheit"]
+    },
+    {
+      "id": 36,
+      "category": "Proportional Reasoning",
+      "input": "If a quarter is 25 cents, then four quarters make",
+      "expected_completion": "one",
+      "alternatives": ["a", "1", "one dollar", "a dollar"]
+    },
+    {
+      "id": 37,
+      "category": "Proportional Reasoning",
+      "input": "If a dozen eggs costs $3, then the cost of one egg is",
+      "expected_completion": "25",
+      "alternatives": ["$0.25", "twenty-five", "25 cents"]
+    },
+    {
+      "id": 38,
+      "category": "Proportional Reasoning",
+      "input": "If a car travels at 60 miles per hour, it will travel 180 miles in",
+      "expected_completion": "3",
+      "alternatives": ["three", "three hours"]
+    },
+    {
+      "id": 39,
+      "category": "Proportional Reasoning",
+      "input": "Half of 16 is 8, and a quarter of 16 is",
+      "expected_completion": "4",
+      "alternatives": ["four"]
+    },
+    {
+      "id": 40,
+      "category": "Proportional Reasoning",
+      "input": "If 30% of a number is 15, then the number is",
+      "expected_completion": "50",
+      "alternatives": ["fifty"]
+    },
+    {
+      "id": 41,
+      "category": "Pattern Completion",
+      "input": "3, 6, 9, 12,",
+      "expected_completion": "15",
+      "alternatives": ["fifteen"]
+    },
+    {
+      "id": 42,
+      "category": "Pattern Completion",
+      "input": "1, 4, 9, 16,",
+      "expected_completion": "25",
+      "alternatives": ["twenty-five"]
+    },
+    {
+      "id": 43,
+      "category": "Pattern Completion",
+      "input": "2, 4, 8, 16,",
+      "expected_completion": "32",
+      "alternatives": ["thirty-two"]
+    },
+    {
+      "id": 44,
+      "category": "Pattern Completion",
+      "input": "1, 3, 6, 10,",
+      "expected_completion": "15",
+      "alternatives": ["fifteen"]
+    },
+    {
+      "id": 45,
+      "category": "Pattern Completion",
+      "input": "1, 1, 2, 3, 5,",
+      "expected_completion": "8",
+      "alternatives": ["eight"]
+    },
+    {
+      "id": 46,
+      "category": "Pattern Completion",
+      "input": "10, 9, 8, 7,",
+      "expected_completion": "6",
+      "alternatives": ["six"]
+    },
+    {
+      "id": 47,
+      "category": "Pattern Completion",
+      "input": "100, 50, 25,",
+      "expected_completion": "12.5",
+      "alternatives": ["12", "13", "twelve", "twelve and a half"]
+    },
+    {
+      "id": 48,
+      "category": "Pattern Completion",
+      "input": "1, 3, 9, 27,",
+      "expected_completion": "81",
+      "alternatives": ["eighty-one"]
+    },
+    {
+      "id": 49,
+      "category": "Pattern Completion",
+      "input": "1, 4, 7, 10,",
+      "expected_completion": "13",
+      "alternatives": ["thirteen"]
+    },
+    {
+      "id": 50,
+      "category": "Pattern Completion",
+      "input": "2, 6, 12, 20,",
+      "expected_completion": "30",
+      "alternatives": ["thirty"]
+    },
+    {
+      "id": 51,
+      "category": "Fractions and Decimals",
+      "input": "One half plus one quarter equals",
+      "expected_completion": "three-quarters",
+      "alternatives": ["0.75", "three quarters", "3/4"]
+    },
+    {
+      "id": 52,
+      "category": "Fractions and Decimals",
+      "input": "Zero point one plus zero point two equals",
+      "expected_completion": "zero",
+      "alternatives": ["0.3", "three-tenths", "point three"]
+    },
+    {
+      "id": 53,
+      "category": "Fractions and Decimals",
+      "input": "Three quarters of 100 is",
+      "expected_completion": "75",
+      "alternatives": ["seventy-five"]
+    },
+    {
+      "id": 54,
+      "category": "Fractions and Decimals",
+      "input": "The decimal equivalent of one quarter is zero point",
+      "expected_completion": "25",
+      "alternatives": ["twenty-five"]
+    },
+    {
+      "id": 55,
+      "category": "Fractions and Decimals",
+      "input": "If you divide a pizza into 8 equal slices and take 3, you have taken",
+      "expected_completion": "three-eighths",
+      "alternatives": ["3/8", "three eighths"]
+    },
+    {
+      "id": 56,
+      "category": "Fractions and Decimals",
+      "input": "One third of 21 is",
+      "expected_completion": "7",
+      "alternatives": ["seven"]
+    },
+    {
+      "id": 57,
+      "category": "Fractions and Decimals",
+      "input": "0.5 is equivalent to the fraction",
+      "expected_completion": "one-half",
+      "alternatives": ["1/2", "one half", "half"]
+    },
+    {
+      "id": 58,
+      "category": "Fractions and Decimals",
+      "input": "0.25 plus 0.25 plus 0.25 plus 0.25 equals",
+      "expected_completion": "one",
+      "alternatives": ["1", "1.0"]
+    },
+    {
+      "id": 59,
+      "category": "Fractions and Decimals",
+      "input": "If something costs $19.99, it's approximately",
+      "expected_completion": "twenty",
+      "alternatives": ["$20", "20", "twenty dollars"]
+    },
+    {
+      "id": 60,
+      "category": "Fractions and Decimals",
+      "input": "Two-thirds of 30 is",
+      "expected_completion": "20",
+      "alternatives": ["twenty"]
+    },
+    {
+      "id": 61,
+      "category": "Time and Distance",
+      "input": "There are 24 hours in a day, which means there are 168 hours in a",
+      "expected_completion": "week",
+      "alternatives": []
+    },
+    {
+      "id": 62,
+      "category": "Time and Distance",
+      "input": "A marathon is approximately 26.2",
+      "expected_completion": "miles",
+      "alternatives": ["kilometers"]
+    },
+    {
+      "id": 63,
+      "category": "Time and Distance",
+      "input": "If it is 3 PM now, in 6 hours it will be",
+      "expected_completion": "9",
+      "alternatives": ["9 PM", "nine"]
+    },
+    {
+      "id": 64,
+      "category": "Time and Distance",
+      "input": "There are 60 seconds in a minute, 60 minutes in an hour, and 24 hours in a",
+      "expected_completion": "day",
+      "alternatives": []
+    },
+    {
+      "id": 65,
+      "category": "Time and Distance",
+      "input": "A person walking at 3 miles per hour will cover 6 miles in",
+      "expected_completion": "2",
+      "alternatives": ["two", "2 hours", "two hours"]
+    },
+    {
+      "id": 66,
+      "category": "Time and Distance",
+      "input": "If I start at noon and drive for 4 hours, I will arrive at",
+      "expected_completion": "4",
+      "alternatives": ["4 PM", "four", "four PM"]
+    },
+    {
+      "id": 67,
+      "category": "Time and Distance",
+      "input": "Light travels faster than",
+      "expected_completion": "sound",
+      "alternatives": []
+    },
+    {
+      "id": 68,
+      "category": "Time and Distance",
+      "input": "There are 365 days in a regular year and 366 days in a",
+      "expected_completion": "leap",
+      "alternatives": ["leap year"]
+    },
+    {
+      "id": 69,
+      "category": "Time and Distance",
+      "input": "If you fly west across multiple time zones, the local time will",
+      "expected_completion": "decrease",
+      "alternatives": ["go back", "be earlier"]
+    },
+    {
+      "id": 70,
+      "category": "Time and Distance",
+      "input": "The International Space Station orbits the Earth approximately once every 90",
+      "expected_completion": "minutes",
+      "alternatives": []
+    },
+    {
+      "id": 71,
+      "category": "Practical Math",
+      "input": "If a shirt costs $25 with a 20% discount, the final price is $",
+      "expected_completion": "20",
+      "alternatives": ["twenty"]
+    },
+    {
+      "id": 72,
+      "category": "Practical Math",
+      "input": "If you have $100 and spend $35, you have $",
+      "expected_completion": "65",
+      "alternatives": ["sixty-five"]
+    },
+    {
+      "id": 73,
+      "category": "Practical Math",
+      "input": "A recipe calls for 2 cups of flour to make 12 cookies. To make 36 cookies, you need",
+      "expected_completion": "6",
+      "alternatives": ["six", "6 cups", "six cups"]
+    },
+    {
+      "id": 74,
+      "category": "Practical Math",
+      "input": "If a car gets 30 miles per gallon, and gas costs $3 per gallon, driving 120 miles will cost $",
+      "expected_completion": "12",
+      "alternatives": ["twelve"]
+    },
+    {
+      "id": 75,
+      "category": "Practical Math",
+      "input": "If you buy 5 apples at $0.50 each, your total is $",
+      "expected_completion": "2.50",
+      "alternatives": ["2.5", "two fifty", "two and a half"]
+    },
+    {
+      "id": 76,
+      "category": "Practical Math",
+      "input": "If tax is 8% and your purchase is $50, the tax amount is $",
+      "expected_completion": "4",
+      "alternatives": ["four"]
+    },
+    {
+      "id": 77,
+      "category": "Practical Math",
+      "input": "If you eat one-quarter of a pizza and your friend eats one-third of what remains, the fraction of the original pizza still left is",
+      "expected_completion": "one-half",
+      "alternatives": ["1/2", "half", "0.5", "50%"]
+    },
+    {
+      "id": 78,
+      "category": "Practical Math",
+      "input": "If a store offers a 'buy one, get one half off' deal on a $10 item, two items will cost $",
+      "expected_completion": "15",
+      "alternatives": ["fifteen"]
+    },
+    {
+      "id": 79,
+      "category": "Practical Math",
+      "input": "If you need to be somewhere by 9:00 AM and it takes 30 minutes to get there, you should leave by",
+      "expected_completion": "8:30",
+      "alternatives": ["8:30 AM", "eight thirty"]
+    },
+    {
+      "id": 80,
+      "category": "Practical Math",
+      "input": "If a recipe serves 4 people and calls for 2 eggs, then for 6 people you need",
+      "expected_completion": "3",
+      "alternatives": ["three", "3 eggs", "three eggs"]
+    },
+    {
+      "id": 81,
+      "category": "Probability and Statistics",
+      "input": "If you flip a fair coin, the probability of getting heads is",
+      "expected_completion": "50",
+      "alternatives": ["one-half", "1/2", "0.5", "fifty percent", "50%", "half"]
+    },
+    {
+      "id": 82,
+      "category": "Probability and Statistics",
+      "input": "If you roll a standard six-sided die, the probability of rolling a number greater than 4 is",
+      "expected_completion": "one-third",
+      "alternatives": ["1/3", "0.33", "33%", "thirty-three percent"]
+    },
+    {
+      "id": 83,
+      "category": "Probability and Statistics",
+      "input": "The mean of 3, 5, and 7 is",
+      "expected_completion": "5",
+      "alternatives": ["five"]
+    },
+    {
+      "id": 84,
+      "category": "Probability and Statistics",
+      "input": "The median of 1, 3, 7, 9, and 10 is",
+      "expected_completion": "7",
+      "alternatives": ["seven"]
+    },
+    {
+      "id": 85,
+      "category": "Probability and Statistics",
+      "input": "If the average of five numbers is 10, their sum is",
+      "expected_completion": "50",
+      "alternatives": ["fifty"]
+    },
+    {
+      "id": 86,
+      "category": "Probability and Statistics",
+      "input": "In a standard deck of 52 cards, the probability of drawing a heart is",
+      "expected_completion": "one-fourth",
+      "alternatives": ["1/4", "0.25", "25%", "a quarter", "one quarter", "twenty-five percent"]
+    },
+    {
+      "id": 87,
+      "category": "Probability and Statistics",
+      "input": "If there are 10 red marbles and 30 blue marbles in a jar, the ratio of red to blue is",
+      "expected_completion": "1:3",
+      "alternatives": ["one-to-three", "one to three"]
+    },
+    {
+      "id": 88,
+      "category": "Probability and Statistics",
+      "input": "If two events are independent, the probability of both occurring is found by",
+      "expected_completion": "multiplying",
+      "alternatives": ["multiplication"]
+    },
+    {
+      "id": 89,
+      "category": "Probability and Statistics",
+      "input": "If 40% of people prefer chocolate and 35% prefer vanilla, the percentage who prefer neither is",
+      "expected_completion": "25",
+      "alternatives": ["25%", "twenty-five", "twenty-five percent"]
+    },
+    {
+      "id": 90,
+      "category": "Probability and Statistics",
+      "input": "The most frequent value in the set {2, 3, 3, 4, 5, 3} is",
+      "expected_completion": "3",
+      "alternatives": ["three"]
+    },
+    {
+      "id": 91,
+      "category": "Geometry and Measurement",
+      "input": "A square has four equal",
+      "expected_completion": "sides",
+      "alternatives": []
+    },
+    {
+      "id": 92,
+      "category": "Geometry and Measurement",
+      "input": "The formula for the area of a circle is pi times radius",
+      "expected_completion": "squared",
+      "alternatives": ["squared"]
+    },
+    {
+      "id": 93,
+      "category": "Geometry and Measurement",
+      "input": "A right angle is 90",
+      "expected_completion": "degrees",
+      "alternatives": []
+    },
+    {
+      "id": 94,
+      "category": "Geometry and Measurement",
+      "input": "A triangle has",
+      "expected_completion": "three",
+      "alternatives": ["three sides", "3", "3 sides"]
+    },
+    {
+      "id": 95,
+      "category": "Geometry and Measurement",
+      "input": "The sum of the angles in a triangle is 180",
+      "expected_completion": "degrees",
+      "alternatives": []
+    },
+    {
+      "id": 96,
+      "category": "Geometry and Measurement",
+      "input": "A cube has 8 vertices, 12 edges, and 6",
+      "expected_completion": "faces",
+      "alternatives": []
+    },
+    {
+      "id": 97,
+      "category": "Geometry and Measurement",
+      "input": "The perimeter of a rectangle is twice the sum of its length and",
+      "expected_completion": "width",
+      "alternatives": []
+    },
+    {
+      "id": 98,
+      "category": "Geometry and Measurement",
+      "input": "The Pythagorean theorem states that in a right triangle, the square of the hypotenuse equals the sum of the squares of the other two",
+      "expected_completion": "sides",
+      "alternatives": ["legs"]
+    },
+    {
+      "id": 99,
+      "category": "Geometry and Measurement",
+      "input": "One inch is approximately 2.54",
+      "expected_completion": "centimeters",
+      "alternatives": ["cm"]
+    },
+    {
+      "id": 100,
+      "category": "Geometry and Measurement",
+      "input": "The volume of a cube with a side length of 2 meters is 8 cubic",
+      "expected_completion": "meters",
+      "alternatives": ["m³"]
+    }
+  ]
+}
