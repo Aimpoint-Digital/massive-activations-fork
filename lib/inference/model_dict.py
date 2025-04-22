@@ -162,5 +162,11 @@ MODEL_DICT_LLMs = {
         "model_id": "EleutherAI/pythia-12b",
         "cache_dir": CACHE_DIR_BASE,
     },
+
+   ### Amber models
+   "amber": {
+       "model_id": "LLM360/Amber",
+        "cache_dir": CACHE_DIR_BASE,
+   } 
 }
 

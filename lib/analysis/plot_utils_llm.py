@@ -13,8 +13,20 @@ matplotlib.rcParams.update({
     'figure.titlesize': 28
 })
 matplotlib.rcParams['text.usetex'] = False
+import collections
 
-MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B", 
+
+class ModelTitleDict(collections.UserDict):
+    """Return a prettified fallback when the key is missing."""
+    def __getitem__(self, key):
+        try:
+            # use the regular UserDict lookup
+            return super().__getitem__(key)
+        except KeyError:
+            # fallback: capitalise and replace underscores with dashes
+            return str(key).capitalize().replace('_', '-')
+
+MODEL_TITLE_DICT= ModelTitleDict({"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B", 
         "llama2_13b_chat": "LLaMA-2-13B-chat", "llama2_70b_chat": "LLaMA-2-70B-chat",
         "llama2_7b_chat": "LLaMA-2-7B-chat", "llama2_13b": "LLaMA-2-13B", "llama2_70b": "LLaMA-2-70B", 
         "mistral_moe":"Mixtral-8x7B", "falcon_7b": "Falcon-7B", "falcon_40b": "Falcon-40B", "phi-2": "Phi-2",
@@ -28,9 +40,9 @@ MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B",
         "pythia_1.4b": "Pythia-1.4B",
         "pythia_2.8b": "Pythia-2.8B",
         "pythia_6.9b": "Pythia-6.9B",
-        "pythia_12b": "Pythia-12B"
-}
-
+        "pythia_12b": "Pythia-12B",
+        "amber": "Amber"
+})
 
 def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name, revision=""):
     num_tokens = len(obj[f"seq"])
@@ -137,7 +149,7 @@ def plot_3d_feat(obj, layer_id, model_name, revision, savedir):
     plot_3d_feat_sub(ax, obj, 0, layer_id, model_name, revision=revision)
     
     # Save the 3D visualization
-    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer_{layer_id+1}.png"), 
+    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}_layer_{layer_id+1}.png"), 
                 bbox_inches="tight", dpi=200)
     plt.close()
     
@@ -188,7 +200,7 @@ def plot_layer_ax(obj, model_name, savedir, revision=""):
     leg.get_frame().set_edgecolor('silver')
     leg.get_frame().set_linewidth(1.0)
 
-    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}.png"), bbox_inches="tight", dpi=200)
+    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}.png"), bbox_inches="tight", dpi=200)
 
 
 def plot_attn_sub(ax, corr, model_name, layer_id, revision=""):
@@ -220,7 +232,7 @@ def plot_attn(attn_logits, model_name, layer_id, savedir, revision=''):
     corr = corr.astype("float64")
 
     plot_attn_sub(axs, corr, model_name, layer_id, revision=revision)
-    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer{layer_id+1}.pdf"), bbox_inches="tight", dpi=200)
+    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}_layer{layer_id+1}.pdf"), bbox_inches="tight", dpi=200)
 
 
 def plot_heatmap_feat(obj, layer_id, model_name, savedir, revision=''):
@@ -293,6 +305,6 @@ def plot_heatmap_feat(obj, layer_id, model_name, savedir, revision=''):
     
     # Adjust layout and save
     plt.tight_layout(rect=[0, 0, 1, 0.95])  # Make room for suptitle
-    plt.savefig(os.path.join(savedir, f"{model_name}:{revision}_layer_{layer_id+1}_heatmap.png"), 
+    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}_layer_{layer_id+1}_heatmap.png"), 
                 bbox_inches="tight", dpi=200)
     plt.close()
