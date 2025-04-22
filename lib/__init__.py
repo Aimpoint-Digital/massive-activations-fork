@@ -6,3 +6,7 @@ from .utils.load_data import get_data
 
 from .analysis.plot_utils_llm import plot_3d_feat, plot_layer_ax, plot_attn, plot_heatmap_feat
 from .analysis.plot_utils_vit import plot_3d_feat_vit, plot_layer_ax_vit
+
+
+def array(x):
+    return x
