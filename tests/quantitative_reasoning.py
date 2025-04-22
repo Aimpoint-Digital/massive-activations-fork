@@ -106,7 +106,7 @@ def evaluate_model_generations(checkpoint_set, base, test_data_path):
 # Example usage
 if __name__ == "__main__":
     checkpoint_set = ["step64", "step1000", "step2000", "step4000", "step28000", "step70000"]
-    base = "pythia-1b"
+    base = "pythia-410m"
     test_data_path = "quantitative_reasoning.json"
     
     results = evaluate_model_generations(
