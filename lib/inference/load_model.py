@@ -18,7 +18,7 @@ def load_llm(args):
     print(f"pythina in args.model: {'pythia' in args.model}")
     if "falcon" in args.model or "mpt" in args.model or "phi" in args.model:
         extra_args["trust_remote_code"] = True
-    elif "mistral" in args.model or "pythia" in args.model:
+    elif args.revision:
         extra_args["revision"] = args.revision
     
     if "pythia" in args.model:
@@ -54,7 +54,7 @@ def load_llm(args):
         device = torch.device("cuda:1")
 
     seq_len=4096
-    if "llama" in args.model or "mistral" in args.model:
+    if "llama" in args.model or "mistral" in args.model or "amber" in args.model:
         layers = model.model.layers
         hidden_size = model.config.hidden_size 
     elif "falcon" in args.model:
