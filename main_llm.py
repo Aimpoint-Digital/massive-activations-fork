@@ -1,12 +1,14 @@
 import argparse
 import os
 from importlib.metadata import version
+from pathlib import Path
 import time
 
 import numpy as np
 import torch
 
 import lib
+from lib import array # Needed to parse stored stat files
 import monkey_patch as mp
 
 from dotenv import load_dotenv
@@ -30,6 +32,8 @@ if __name__ == "__main__":
     parser.add_argument("--exp3", action="store_true", help="intervention analysis")
     parser.add_argument("--exp4", action="store_true", help="attention visualization")
     parser.add_argument("--exp5", action="store_true", help="extract activation tensors for evolution analysis")
+    parser.add_argument("--exp6", action="store_true",
+                    help="offline evolution-analysis (no new forward passes)")
     parser.add_argument("--layer_id", type=int, default=1)
     parser.add_argument("--reset_type", type=str, default="set_mean")
     parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
@@ -42,16 +46,8 @@ if __name__ == "__main__":
     os.makedirs(args.savedir, exist_ok=True)
     os.makedirs(save_stats_path, exist_ok=True)
 
-    start = time.time()
-    model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-    print("================================================================")
-    print(f"Took {time.time() - start} seconds to load model")
-    print("  Using device: ", device)
-    print("  Model: ", args.model)
-    print("  Revision: ", args.revision)
 
-    start = time.time()
-
+    start_0 = time.time()
     if args.exp1: ### visualize the output feature of a layer in LLMs
 
         save_stats_file = os.path.join(save_stats_path, f"exp1_{args.model}_{args.revision}_{args.layer_id}")
@@ -60,8 +56,17 @@ if __name__ == "__main__":
                 stats = eval(f.read())
 
         else:
+            
+            start = time.time()
+            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+            print("================================================================")
+            print(f"Took {time.time() - start} seconds to load model")
+            print("  Using device: ", device)
+            print("  Model: ", args.model)
+            print("  Revision: ", args.revision)
+
             layer_id = args.layer_id - 1
-            if "llama2" in args.model:
+            if "llama2" in args.model or "amber" in args.model:
                 mp.enable_llama_custom_decoderlayer(layers[layer_id], layer_id)
             elif "mistral" in args.model:
                 mp.enable_mistral_custom_decoderlayer(layers[layer_id], layer_id)
@@ -107,9 +112,17 @@ if __name__ == "__main__":
             with open(save_stats_file, 'r') as f:
                 stats = eval(f.read())
         else:
+            start = time.time()
+            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+            print("================================================================")
+            print(f"Took {time.time() - start} seconds to load model")
+            print("  Using device: ", device)
+            print("  Model: ", args.model)
+            print("  Revision: ", args.revision)
+
             for layer_id in range(len(layers)):
                 layer = layers[layer_id]
-                if "llama2" in args.model:
+                if "llama2" in args.model or "amber" in args.model:
                     mp.enable_llama_custom_decoderlayer(layer, layer_id)
                 elif "mistral" in args.model:
                     mp.enable_mistral_custom_decoderlayer(layer, layer_id)
@@ -149,6 +162,14 @@ if __name__ == "__main__":
             with open(save_stats_file, 'r') as f:
                 stats = eval(f.read())
         else:
+            start = time.time()
+            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+            print("================================================================")
+            print(f"Took {time.time() - start} seconds to load model")
+            print("  Using device: ", device)
+            print("  Model: ", args.model)
+            print("  Revision: ", args.revision)
+
             layer = layers[args.layer_id-1]
             lib.setup_intervene_hook(layer, args.model, args.reset_type)
 
@@ -175,6 +196,14 @@ if __name__ == "__main__":
                 attn_logit = eval(f.read())
 
         else:
+            start = time.time()
+            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+            print("================================================================")
+            print(f"Took {time.time() - start} seconds to load model")
+            print("  Using device: ", device)
+            print("  Model: ", args.model)
+            print("  Revision: ", args.revision)
+
             layer_id = args.layer_id - 1
             if "llama2" in args.model:
                 modified_attn_layer = mp.enable_llama_custom_attention(layers[layer_id], layer_id)
@@ -204,6 +233,14 @@ if __name__ == "__main__":
 
     elif args.exp5: ### extract activation tensors for evolution analysis
         # Create directory for saving tensors if it doesn't exist
+        start = time.time()
+        model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+        print("================================================================")
+        print(f"Took {time.time() - start} seconds to load model")
+        print("  Using device: ", device)
+        print("  Model: ", args.model)
+        print("  Revision: ", args.revision)
+
         tensor_save_dir = os.path.join(args.savedir, f"{args.model}_tensors")
         if not os.path.exists(tensor_save_dir):
             os.makedirs(tensor_save_dir)
@@ -309,6 +346,17 @@ if __name__ == "__main__":
         with open(meta_file, 'w') as f:
             json.dump(meta_data, f, indent=2)
         print(f"Saved metadata to {meta_file}")
+
+    elif args.exp6:
+        # Needs further testing
+        from lib.analysis.evolution_utils import (
+            load_stats_dir, build_patterns_by_layer, plot_all
+        )
+        res_root = Path(args.savedir) / ".." / "results" / args.model
+        stats   = load_stats_dir(res_root / "stats", layer_size=36)
+        pbl     = build_patterns_by_layer(stats, layer_size=36)
+        plot_all(pbl, args.model, lib.analysis.plot_utils_llm.MODEL_TITLE_DICT[args.model],
+                Path(args.savedir) / "evolution_plots")
 
 
     print(f"Took {start - time.time()} seconds to do experiment and plots")
