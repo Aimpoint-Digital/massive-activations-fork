@@ -359,4 +359,4 @@ if __name__ == "__main__":
                 Path(args.savedir) / "evolution_plots")
 
 
-    print(f"Took {start - time.time()} seconds to do experiment and plots")
+    print(f"Took {start_0 - time.time()} seconds to do experiment and plots")
