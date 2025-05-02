@@ -23,11 +23,17 @@ def main():
     stats_dir = root / "stats"
     stats  = load_stats_dir(stats_dir,)
     pbl    = build_patterns_by_layer(stats)
+
+    plot_config = {
+        'k_ticks': True if 'pythia' in args.model_code else False
+    }
+
     plot_all(
         pbl,
         model_code=args.model_code,
         model_name=args.model_code.replace("_", " ").title(),
-        out_dir=Path(args.outdir) / args.model_code
+        out_dir=Path(args.outdir) / args.model_code,
+        config = plot_config
     )
 
 if __name__ == "__main__":

@@ -39,9 +39,9 @@ def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
     for f in sorted(stats_dir.iterdir()):
         if not f.stem.startswith('exp2'):
             continue
-        step_match = re.search(r"step(\d+)", f.stem)
+        step_match = re.search(r"(?:step|ckpt_)(\d+)", f.name)
         if not step_match:
-            log.warning("Skipping %s – no 'stepXXXX' in name", f.name)
+            log.warning("Skipping %s – no 'stepXXXX' or 'ckpt_XXX' in name", f.name)
             continue
 
         # necessary to parse the stats files
@@ -239,11 +239,15 @@ def _kfmt(x, _pos=None):
     """Tick-label formatter: 0 → 0 k, 20000 → 20 k, 150000 → 150 k."""
     return f"{x/1000:.0f}k"
 
+def _int_step(x, _pos=None):
+    return str(int(x))
+
 def plot_all(
     patterns_by_layer,
     model_code: str,
     model_name: str,
     out_dir: Path,
+    config: dict
 ):
     """
     Replicates the three notebook plots *plus* the curve-fit panel for layer 0.
@@ -255,24 +259,26 @@ def plot_all(
 
     out_dir.mkdir(parents=True, exist_ok=True)
 
+    x_axis_formatter = _kfmt if config.get('k_ticks', False) else _int_step
+
     # ---------- 1 · median & top-3 time-series (per layer) ----------
     # same logic as notebook but wrapped in a helper:
     _plot_time_series(patterns_by_layer, out_dir / "time_series_magnitudes.png",
-                      MODEL_TITLE_DICT.get(model_code, model_name))
+                      MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter)
     
     _plot_ratio_time_series(patterns_by_layer,
                             out_dir / "time_series_ratio.png",
-                            MODEL_TITLE_DICT.get(model_code, model_name))
+                            MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter)
 
     # ---------- 2 · ratio curves + fit for layer 0, mid, and last ----------
     _plot_ratio_fit_layer_n(patterns_by_layer[0], out_dir / "ratio_fit_layer_0.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), layer_id = 0)
+                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = 0,)
     mid_n = len(patterns_by_layer)//2
     _plot_ratio_fit_layer_n(patterns_by_layer[mid_n], out_dir / f"ratio_fit_layer_{mid_n}.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), layer_id = mid_n)
+                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = mid_n)
     last_n = len(patterns_by_layer) - 1
     _plot_ratio_fit_layer_n(patterns_by_layer[last_n], out_dir / f"ratio_fit_layer_{last_n}.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), layer_id = last_n)
+                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = last_n)
     
 
     # ---------- 3 · layer‑wise fit parameters + R² ----------
@@ -287,7 +293,7 @@ def plot_all(
 
 
 
-def _plot_time_series(pbl, outfile, title):
+def _plot_time_series(pbl, outfile, title, x_axis_formatter):
     """
     Show Top-k curves (left y-axis) and Median (right y-axis) for every layer.
 
@@ -323,7 +329,7 @@ def _plot_time_series(pbl, outfile, title):
         ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
         ax.tick_params(labelsize=8, length=2)
         ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-        ax.xaxis.set_major_formatter(_kfmt)
+        ax.xaxis.set_major_formatter(x_axis_formatter)
         ax.grid(True, linewidth=0.3, alpha=0.45)
 
         # ---------- right axis : Median ----------
@@ -359,7 +365,7 @@ def _plot_time_series(pbl, outfile, title):
 # --------------------------------------------------------------------------
 # NEW helper : ratio curves (Top‑k / Median) for every layer
 # --------------------------------------------------------------------------
-def _plot_ratio_time_series(pbl, outfile, title):
+def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
     """
     Make an NxN grid; for each layer plot
         •  (Top1 / Median)
@@ -398,7 +404,7 @@ def _plot_ratio_time_series(pbl, outfile, title):
         ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
         ax.tick_params(labelsize=8, length=2)
         ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-        ax.xaxis.set_major_formatter(_kfmt)
+        ax.xaxis.set_major_formatter(x_axis_formatter)
         ax.grid(True, linewidth=0.3, alpha=0.45)
 
     # hide empty panels
@@ -417,7 +423,7 @@ def _plot_ratio_time_series(pbl, outfile, title):
 
 
 
-def _plot_ratio_fit_layer_n(layer_dict, outfile, title, layer_id = 0):
+def _plot_ratio_fit_layer_n(layer_dict, outfile, title, x_axis_formatter, layer_id = 0):
     import matplotlib.pyplot as plt
 
     # Build ratio arrays exactly like the notebook
@@ -441,9 +447,9 @@ def _plot_ratio_fit_layer_n(layer_dict, outfile, title, layer_id = 0):
         y_fit = _model(x_fit, *popt)
 
         ax0.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-        ax0.xaxis.set_major_formatter(_kfmt)
+        ax0.xaxis.set_major_formatter(x_axis_formatter)
         ax1.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-        ax1.xaxis.set_major_formatter(_kfmt)
+        ax1.xaxis.set_major_formatter(x_axis_formatter)
 
         ax0.scatter(x, y, s=18, color=colors[k], label=f"{k} data")
         ax0.plot(x_fit, y_fit, color=colors[k], label=f"{k} fit (R²={r2:.3f})")
