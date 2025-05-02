@@ -60,7 +60,7 @@ Reasoning to consider:
         }
         
         payload = {
-            "model": "mistral-medium",
+            "model": "ministral-8b-latest",
             "messages": [
                 {"role": "user", "content": judge_prompt}
             ],
