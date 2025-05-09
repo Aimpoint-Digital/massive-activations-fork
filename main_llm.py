@@ -350,11 +350,11 @@ if __name__ == "__main__":
     elif args.exp6:
         # Needs further testing
         from lib.analysis.evolution_utils import (
-            load_stats_dir, build_patterns_by_layer, plot_all
+            load_stats_dir, view_data_by_layer, plot_all
         )
         res_root = Path(args.savedir) / ".." / "results" / args.model
         stats   = load_stats_dir(res_root / "stats", layer_size=36)
-        pbl     = build_patterns_by_layer(stats, layer_size=36)
+        pbl     = view_data_by_layer(stats, layer_size=36)
         plot_all(pbl, args.model, lib.analysis.plot_utils_llm.MODEL_TITLE_DICT[args.model],
                 Path(args.savedir) / "evolution_plots")
 
