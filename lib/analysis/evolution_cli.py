@@ -3,7 +3,7 @@ import argparse, logging
 from pathlib import Path
 
 from evolution_utils import (
-    load_stats_dir, build_patterns_by_layer, plot_all
+    load_stats_dir, view_data_by_layer, plot_all
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -22,7 +22,7 @@ def main():
 
     stats_dir = root / "stats"
     stats  = load_stats_dir(stats_dir,)
-    pbl    = build_patterns_by_layer(stats)
+    pbl    = view_data_by_layer(stats)
 
     plot_config = {
         'k_ticks': True if 'pythia' in args.model_code else False
