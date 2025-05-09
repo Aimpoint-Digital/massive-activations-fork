@@ -103,7 +103,7 @@ def _to_json_serializable(obj: Any) -> Any:
     if isinstance(obj, np.ndarray):
         return obj.tolist()
     elif isinstance(obj, dict):
-        return {_to_json_serializable(k): _to_json_serializable(v) for k, v in obj.items()}
+        return {_to_json_serializable(k): _to_json_serializable(v) for k, v in obj.items() if k not in ['x_fit', 'y_fit']}
     elif isinstance(obj, list):
         return [_to_json_serializable(v) for v in obj]
     elif isinstance(obj, tuple):
