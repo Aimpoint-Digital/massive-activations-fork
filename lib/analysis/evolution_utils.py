@@ -5,7 +5,7 @@ Functions here are pure / stateless so they can be unit-tested.
 from __future__ import annotations
 import re, json
 from pathlib import Path
-from typing import Dict, List, Tuple, Any
+from typing import Dict, List, Tuple, Sequence, Any
 from collections import defaultdict
 
 import matplotlib as mpl
@@ -15,7 +15,7 @@ from matplotlib.ticker import MaxNLocator, ScalarFormatter
 
 import math
 import numpy as np
-from scipy.optimize import curve_fit
+from scipy.optimize import curve_fit, minimize, least_squares
 
 from plot_utils_llm import MODEL_TITLE_DICT
 
@@ -47,17 +47,30 @@ def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
         if not step_match:
             print(f"Skipping {f.name} – no 'stepXXXX' or 'ckpt_XXX' in name")
             continue
-
+        
         # necessary to parse the stats files
         def array(x):
             return x
-
+        
         step = int(step_match.group(1))
+
+        if 'step' in f.name and step < 1000 and step > 0:
+            print(f"Skipping {f.name} – too much data density in lower checkpoints of pythia")
+            continue
+
         data = np.array(eval(f.read_text()), dtype=np.float32)
         # data shape originally: (batch, 4, layer_size)
         if data.ndim == 3:      # [B, 4, L]
-            data = data.mean(axis=0)   # -> (4, L)
-        stats[step] = data
+            mins = data.min(axis=0)
+            maxs = data.max(axis=0)
+            means = data.mean(axis=0)   # -> (4, L)
+            stds = data.std(axis=0)
+        stats[step] = {
+            "mean": means,
+            "min":  mins,
+            "max":  maxs,
+            "std":  stds,
+        }
 
     if not stats:
         raise RuntimeError(f"No usable files found in {stats_dir}")
@@ -74,20 +87,23 @@ def view_data_by_layer(
         - List of tuples: (value, training step)
     """
     kinds = ("top1", "top2", "top3", "median")
-    layer_size = list(stats.values())[0].shape[1]
+    layer_size = next(iter(stats.values()))["mean"].shape[1]
     pbl = {layer_id: {k: [] for k in kinds} for layer_id in range(layer_size)}
 
     for step, arr in stats.items():            # arr shape (4, L)
+        mean = arr["mean"]
+        std  = arr["std"]
         for i in range(layer_size):
-            pbl[i]["top1"].append((arr[0, i], step))
-            pbl[i]["top2"].append((arr[1, i], step))
-            pbl[i]["top3"].append((arr[2, i], step))
-            pbl[i]["median"].append((arr[3, i], step))
+            for idx, k in enumerate(kinds):
+                pbl[i].setdefault(f"{k}_mean", []).append((mean[idx, i], step))
+                pbl[i].setdefault(f"{k}_std",  []).append((std[idx,  i], step))
+
 
     # chronological order → prettier plots
     for i in range(layer_size):
         for k in kinds:
-            pbl[i][k].sort(key=lambda t: t[1])
+            pbl[i][f"{k}_mean"].sort(key=lambda t: t[1])
+            pbl[i][f"{k}_std"].sort(key=lambda t: t[1])
 
     return pbl
 
@@ -125,6 +141,7 @@ def register_model(
     jac: Any,
     p0_builder: Any,
     bounds: Tuple[Tuple[float, ...], Tuple[float, ...]],
+    loss: str = 'least_squares'
 ) -> None:
     """
     Register a model under `name` with:
@@ -140,6 +157,7 @@ def register_model(
         "jac": jac,
         "p0": p0_builder,
         "bounds": bounds,
+        "loss": loss
     }
 
 def _normalise(arr):
@@ -162,13 +180,14 @@ def _jac_orig(x, a, b, c, d, f):
     return np.vstack((dF_da, dF_db, dF_dc, dF_dd, dF_df)).T
 
 def _p0_orig(x, y):
-    return (
+    p0 = (
         y.ptp(),                     # a
         1.0 / (x.std() or 1.0),      # b
         1.0,                         # c
         y.min() + y.ptp() / 2,       # d
         1.0 / (x.ptp() or 1.0),      # f
     )
+    return p0
 
 register_model(
     name="original",
@@ -181,6 +200,20 @@ register_model(
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ])
+)
+
+register_model(
+    name="original_regularized",
+    param_names=("a", "b", "c", "d", "f"),
+    func=_model_orig,
+    jac=_jac_orig,
+    p0_builder=_p0_orig,
+    bounds=([
+        -np.inf, 0, -np.inf, -np.inf, 0
+    ], [
+        np.inf, np.inf, np.inf, np.inf, np.inf
+    ]),
+    loss='lsq_custom'
 )
 
 # Re-parameterized model
@@ -205,7 +238,8 @@ def _p0_reparam(x, y):
     G0 = c0 / f0
     A0 = a0 * np.exp(-b0 * c0)
     A1_0 = A0 * np.log(f0)
-    return (A0, A1_0, B0, G0, d0)
+    p0 = (A0, A1_0/100, B0, G0/100, d0)
+    return p0
 
 register_model(
     name="reparam",
@@ -218,6 +252,34 @@ register_model(
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ])
+)
+
+register_model(
+    name="reparam_hard_bounds",
+    param_names=("A", "A1", "B", "G", "d"),
+    func=_model_reparam,
+    jac=_jac_reparam,
+    p0_builder=_p0_reparam,
+    bounds=([
+        -1e+4, -1e+4, 0.0, -1e+4, -1e+4
+    ], [
+        1e+4, 1e+4, 1e+4, 1e+4, 1e+4
+    ]),
+    #loss='param_cost'
+)
+
+register_model(
+    name="reparam_regularized",
+    param_names=("A", "A1", "B", "G", "d"),
+    func=_model_reparam,
+    jac=_jac_reparam,
+    p0_builder=_p0_reparam,
+    bounds=([
+        -np.inf, -np.inf, 0.0, 1e-6, -np.inf
+    ], [
+        np.inf, np.inf, np.inf, np.inf, np.inf
+    ]),
+    loss='lsq_custom'
 )
 
 # No-decay model (B=0)
@@ -236,7 +298,7 @@ def _p0_no_decay(x, y):
     # B=0, so same A0, A1_0, G0, d0
     return (a0, c0, d0)
 
-register_model(
+"""register_model(
     name="no_decay",
     param_names=("a", "c", "d"),
     func=_model_no_decay,
@@ -247,6 +309,89 @@ register_model(
     ], [
         np.inf, np.inf, np.inf
     ])
+)"""
+
+# -------------------------------------------------
+# Generic numeric Jacobian generator
+# -------------------------------------------------
+def _numeric_jac(func, eps: float = 1e-6):
+    """
+    Returns a jacobian function for `func` via central finite differences.
+    """
+    def jac(x: np.ndarray, *params: float) -> np.ndarray:
+        y0 = func(x, *params)
+        J = []
+        for i in range(len(params)):
+            up = list(params)
+            dn = list(params)
+            up[i] += eps
+            dn[i] -= eps
+            y_up = func(x, *up)
+            y_dn = func(x, *dn)
+            deriv = (y_up - y_dn) / (2 * eps)
+            J.append(deriv)
+        return np.vstack(J).T
+    return jac
+
+def first_order_step_response(t: np.ndarray, K: float, tau: float) -> np.ndarray:
+    return K * (1 - np.exp(-t / tau))
+
+
+def _jac_first_order(t: np.ndarray, K: float, tau: float) -> np.ndarray:
+    dK = 1 - np.exp(-t / tau)
+    dtau = K * (t / tau**2) * np.exp(-t / tau)
+    return np.vstack((dK, dtau)).T
+
+
+def _p0_first_order(x: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
+    return (
+        np.max(y),             # K
+        0.5 * np.max(x)        # tau
+    )
+
+"""register_model(
+    name="step1",
+    param_names=("K", "tau"),
+    func=first_order_step_response,
+    jac=_jac_first_order,
+    p0_builder=_p0_first_order,
+    bounds=([0, 0], [np.inf, np.inf]),
+)"""
+
+# Second-order step response
+def second_order_step_response(t: np.ndarray, K: float, omega_n: float, zeta: float) -> np.ndarray:
+    # Underdamped
+    if zeta < 1:
+        omega_d = omega_n * np.sqrt(1 - zeta**2)
+        return K * (1 - (1 / np.sqrt(1 - zeta**2)) * np.exp(-zeta * omega_n * t)
+                    * np.sin(omega_d * t + np.arccos(zeta)))
+    # Critically damped
+    elif np.isclose(zeta, 1.0):
+        return K * (1 - np.exp(-omega_n * t) * (1 + omega_n * t))
+    # Overdamped
+    else:
+        r1 = -omega_n * (zeta - np.sqrt(zeta**2 - 1))
+        r2 = -omega_n * (zeta + np.sqrt(zeta**2 - 1))
+        return K * (1 - (np.exp(r1 * t) * (r2 / (r2 - r1)) + np.exp(r2 * t) * (r1 / (r1 - r2))))
+
+_jac_second_order = _numeric_jac(second_order_step_response)
+
+def _p0_second_order(x: np.ndarray, y: np.ndarray) -> Tuple[float, float, float]:
+    # initialize from first-order fit
+    K0, tau0 = _p0_first_order(x, y)
+    return (
+        K0,             # K
+        1.0 / tau0,     # omega_n
+        0.5             # zeta
+    )
+
+register_model(
+    name="step2",
+    param_names=("K", "omega_n", "zeta"),
+    func=second_order_step_response,
+    jac=_jac_second_order,
+    p0_builder=_p0_second_order,
+    bounds=([0, 0, 0], [np.inf, np.inf, 2.0]),
 )
 
 # Generalized fit function
@@ -285,12 +430,60 @@ def fit_dataset(
         p0 = spec["p0"](x, y)
         bounds = spec["bounds"]
 
-        popt, pcov = curve_fit(
-            model_n, x_n, y_n,
-            p0=p0, jac=jac_n,
-            bounds=bounds,
-            maxfev=maxfev
-        )
+        if spec['loss'] == 'least_squares':
+            popt, pcov = curve_fit(
+                model_n, x_n, y_n,
+                p0=p0, jac=jac_n,
+                bounds=bounds,
+                maxfev=maxfev
+            )
+        elif spec['loss'] == 'param_cost':
+            # cost function: mean squared error in normalized space
+            def cost(params):
+                pred_n = model_n(x_n, *params)
+                return np.mean((pred_n - y_n) ** 2)
+
+            # gradient of cost w.r.t. params
+            def grad(params):
+                resid = model_n(x_n, *params) - y_n                 # (N,)
+                J     = jac_n(x_n, *params)                         # (N, P)
+                return 2.0 * (J.T @ resid) / resid.size             # (P,)
+
+            res = minimize(
+                cost,
+                x0=p0,
+                jac=grad,
+                bounds=list(zip(*spec['bounds'])),
+                method="BFGS",
+            )
+            popt = res.x
+            pcov = None
+
+        elif spec['loss'] == 'lsq_custom':
+
+            lam      = 1e-11                      # strength of penalty
+
+            def residuals(p):
+                # data part
+                r_data = model_n(x_n, *p) - y_n
+                # L2 regularisation part
+                r_reg  = np.sqrt(lam) * (p)
+                return np.concatenate([r_data, r_reg])
+
+            # gradient of cost w.r.t. params
+            def grad(params):
+                residuals_grad = - 10000000 * lam * np.ones((len(params), len(params)))                                    
+                return np.concatenate([jac_n(x_n, *params), residuals_grad], axis=0)                         # (N, P)
+            
+            res = least_squares(
+                residuals, 
+                p0,
+                jac=grad,
+                bounds=bounds)
+
+            popt = res.x
+            pcov = None
+
 
         # diagnostics
         y_fit = spec["func"](x_fit, *popt)
@@ -310,7 +503,7 @@ def fit_dataset(
 
 def fit_layers(
     pbl: Dict[int, Dict[str, List[Tuple[float, int]]]],
-    kind: str = "top1", 
+    kind: str = "top1_mean", 
 ) -> Tuple[Dict[str, np.ndarray], np.ndarray]:
     """
     Fit *topn / median* ratio for every layer in `pbl`.
@@ -325,7 +518,7 @@ def fit_layers(
     results = [{} for _ in range(L)]
 
     for i in range(L):
-        med     = pbl[i]["median"]
+        med     = pbl[i]["median_mean"]
         top     = pbl[i][kind]
         ratio   = [(t/m, step) for (m, step), (t, _) in zip(med, top) if m != 0]
         y = np.array([r[0] for r in ratio], dtype=float)
@@ -335,19 +528,20 @@ def fit_layers(
 
     return results
 
-def _get_best_fit_from_results(results: list) -> list:
-    L = len(results)
-    params = [{} for _ in range(L)]
-    model_types = [None for _ in range(L)]
-    r2_arr = [0 for _ in range(L)]
-    for i, result in enumerate(results):
-        for model_type, fit_data in result.items():
-            if fit_data['r2'] > r2_arr[i]:
-                params[i] = {name: param for name, param in zip(fit_data['param_names'], fit_data['popt'])}
-                model_types[i] = model_type
-                r2_arr[i] = fit_data['r2']
-
-    return params, model_types, r2_arr
+def _get_best_fit_from_results(results: list):
+    """Return best-model params, name and r² per layer."""
+    model_best = []
+    for layer_result in results:
+        best_r2   = -np.inf
+        best_name = None
+        
+        for model_name, fit in layer_result.items():
+            if fit["r2"] > best_r2:
+                best_r2   = fit["r2"]
+                best_name = model_name
+                best_p    = {k: v for k, v in zip(fit["param_names"], fit["popt"])}
+        model_best.append(best_name)
+    return model_best
 
 
 # -------------------------------------------------
@@ -399,34 +593,50 @@ def plot_all(
     
 
     # ---------- 3 · layer‑wise fit parameters + R² ----------
-    results  = fit_layers(patterns_by_layer, kind="top1")
-    params, model_types, r2_arrs = _get_best_fit_from_results(results)
+    results  = fit_layers(patterns_by_layer, kind="top1_mean")
+    best_model_per_layer = _get_best_fit_from_results(results)
 
     # ——— dump to JSON for later analysis ———
     with open(out_dir / "layer_fit_params.json", "w") as fp:
         json.dump(_to_json_serializable(results), fp, indent=2)
 
-    layers_by_model = defaultdict(list)
-    for layer_idx, m in enumerate(model_types):
-        layers_by_model[m].append(layer_idx)
+    from collections import defaultdict
+    param_grid   = defaultdict(lambda: defaultdict(list))
+    layers_grid  = defaultdict(list)
+    chosen_grid  = defaultdict(list)
 
     # now for each model, collect its params and call a filtered plot
-    for model_name, layer_idxs in layers_by_model.items():
-        # build a param→array only for those layers
-        i0 = layer_idxs[0]
-        filtered_params = {
-            pname: np.array([ params[i][pname] for i in layer_idxs ])
-            for pname in params[i0].keys()
-        }
-        # define an outfile per model
-        out = out_dir / f"param_grid_{model_name}.png"
-        # call a new helper that takes the subset + their true layer numbers (+1 for human)
-        _plot_param_grid(
-            filtered_params,
-            out,
-            MODEL_TITLE_DICT.get(model_code, model_name) + f" — {model_name}",
-            layer_idxs
-        )
+    for layer_idx, layer_result in enumerate(results):
+        human_layer = layer_idx + 1                         # 1-based for plots
+        for model_name, fit in layer_result.items():
+            # store parameter values
+            for pname, val in zip(fit["param_names"], fit["popt"]):
+                param_grid[model_name][pname].append(val)
+            # store layer index
+            layers_grid[model_name].append(human_layer)
+            # “chosen” mask: True if this model was the best for that layer
+            chosen_grid[model_name].append(
+                model_name == best_model_per_layer[layer_idx]
+            )
+
+        for model_name in param_grid.keys():
+            params_to_plot = {
+                pname: np.asarray(vals) for pname, vals in param_grid[model_name].items()
+            }
+            layers = layers_grid[model_name]
+            chosen = chosen_grid[model_name]
+
+            outfile = out_dir / f"param_grid_{model_name}.png"
+            title   = MODEL_TITLE_DICT.get(model_name, model_name)   # pretty label
+
+            _plot_param_grid(
+                params_to_plot,
+                outfile,
+                title,
+                layers=layers,
+                chosen=chosen,          # new argument in the updated _plot_param_grid
+            )
+
 
     r2_dict: Dict[str, List[float]] = {}
     for layer_id, model_map in enumerate(results):
@@ -457,18 +667,26 @@ def _plot_time_series(pbl, outfile, title, x_axis_formatter):
     colours_left = ("C0",   "C1",   "C2")
     colour_med   = "k"                        # right axis (median)
 
-    def kfmt(x, _):                           # 100000 → 100k
-        return f"{x/1000:.0f}k" if x >= 1000 else f"{x:g}"
-
     for i in range(L):
         ax  = axs[i // n, i % n]
         dat = pbl[i]
 
         # ---------- left axis : Top-k ----------
         for k, c in zip(kinds_left, colours_left):
-            steps  = [s for _, s in dat[k]]
-            values = [v for v, _ in dat[k]]
-            ax.plot(steps, values, color=c, lw=1.1)
+            # unpack mean & std at each step
+            mean_vals, steps = zip(*dat[f"{k}_mean"])
+            std_vals, _        = zip(*dat[f"{k}_std"])
+            mean_vals = np.array(mean_vals)
+            std_vals  = np.array(std_vals)
+            ax.plot(steps, mean_vals, color=c, lw=1.1)
+            ax.fill_between(
+                steps,
+                mean_vals - std_vals,
+                mean_vals + std_vals,
+                color=c,
+                alpha=0.2,
+                linewidth=0,
+            )
 
         ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
         ax.tick_params(labelsize=8, length=2)
@@ -477,10 +695,20 @@ def _plot_time_series(pbl, outfile, title, x_axis_formatter):
         ax.grid(True, linewidth=0.3, alpha=0.45)
 
         # ---------- right axis : Median ----------
-        steps_m  = [s for _, s in dat["median"]]
-        values_m = [v for v, _ in dat["median"]]
+        values_m, steps_m = zip(*dat["median_mean"])
+        std_m, _    = zip(*dat["median_std"])
+        values_m = np.array(values_m)
+        std_m  = np.array(std_m)
         ax_r = ax.twinx()
         ax_r.plot(steps_m, values_m, color=colour_med, lw=1.1)
+        ax_r.fill_between(
+            steps_m,
+            values_m - std_m,
+            values_m + std_m,
+            color=colour_med,
+            alpha=0.2,
+            linewidth=0,
+        )
         ax_r.tick_params(labelsize=8, length=2, colors=colour_med)
         ax_r.spines["right"].set_color(colour_med)
 
@@ -515,15 +743,12 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
         •  (Top1 / Median)
         •  (Top2 / Median)
         •  (Top3 / Median)
-    on the same y‑axis.
-
-    Ticks / fonts match the regular time‑series grid.
+    on the same y-axis, shading ±1σ around each curve.
     """
-
-    L   = len(pbl)
-    n   = math.ceil(math.sqrt(L))
+    L = len(pbl)
+    n = math.ceil(math.sqrt(L))
     fig, axs = plt.subplots(n, n, figsize=(18, 14), sharex=False)
-    fig.suptitle(title + " – Top k / Median", fontsize=20, y=0.97)
+    fig.suptitle(title + " - Top k / Median", fontsize=20, y=0.97)
 
     kinds   = ("top1", "top2", "top3")
     colours = ("C0",   "C1",   "C2")
@@ -532,16 +757,27 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
         ax  = axs[i // n, i % n]
         dat = pbl[i]
 
-        # build ratios
-        steps = [s for _, s in dat["median"]]
-        med   = np.array([v for v, _ in dat["median"]], dtype=float)  # shape (T,)
+        # shared x-axis: steps from the median series
+        steps    = np.array([step for (_, step) in dat["median_mean"]], dtype=float)
+        med_mean = np.array([val  for (val, _) in dat["median_mean"]], dtype=float)
 
         for k, c in zip(kinds, colours):
-            top_vals = np.array([v for v, _ in dat[k]], dtype=float)
-            ratio    = np.divide(top_vals, med, where=med != 0)
-            ax.plot(steps, ratio, color=c, lw=1.1)
+            top_mean  = np.array([val  for (val, _) in dat[f"{k}_mean"]], dtype=float)
+            top_std   = np.array([val  for (val, _) in dat[f"{k}_std"]],  dtype=float)
+            ratio_mean = np.divide(top_mean, med_mean, where=med_mean != 0)
+            ratio_std  = top_std / med_mean
 
-        ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
+            ax.plot(   steps, ratio_mean, color=c, lw=1.1)
+            ax.fill_between(
+                steps,
+                ratio_mean - ratio_std,
+                ratio_mean + ratio_std,
+                color=c,
+                alpha=0.2,
+                linewidth=0,
+            )
+
+        ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
         ax.tick_params(labelsize=8, length=2)
         ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
         ax.xaxis.set_major_formatter(x_axis_formatter)
@@ -552,8 +788,10 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
         axs[j // n, j % n].axis("off")
 
     # global legend
-    handles = [Line2D([0], [0], color=c, lw=2, label=k.capitalize())
-               for k, c in zip(kinds, colours)]
+    handles = [
+        Line2D([0], [0], color=c, lw=2, label=k.capitalize())
+        for k, c in zip(kinds, colours)
+    ]
     fig.legend(handles=handles, loc="lower center", ncol=3,
                bbox_to_anchor=(0.5, 0.01), fontsize=10)
 
@@ -564,56 +802,73 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
 
 
 def _plot_ratio_fit_layer_n(layer_dict, outfile, title, x_axis_formatter, layer_id=0):
-    # 1) build the three ratio series
-    med  = layer_dict["median"]
+    """
+    Plot the Top-k/Median ratios and best-model fit for a single layer,
+    showing each datapoint with ±1σ error bars.
+    """
+    # 1) Build mean ± std ratio series
+    steps    = np.array([step for (_, step) in layer_dict["median_mean"]], dtype=float)
+    med_mean = np.array([val  for (val, _) in layer_dict["median_mean"]], dtype=float)
+
     ratios = {}
-
     for k in ("top1", "top2", "top3"):
-        ratios[k] = np.array(
-            [(t/m, step) for (m, step), (t, _) in zip(med, layer_dict[k]) if m != 0.0],
-            dtype=[("y", "f4"), ("x", "f4")]
-        )
+        top_mean   = np.array([val  for (val, _) in layer_dict[f"{k}_mean"]], dtype=float)
+        top_std    = np.array([val  for (val, _) in layer_dict[f"{k}_std"]],  dtype=float)
+        ratio_mean = top_mean / med_mean
+        ratio_std  = top_std  / med_mean
+        ratios[k]  = {"x": steps, "y": ratio_mean, "yerr": ratio_std}
 
-    # 2) fit ALL models to each k, collect results
-    all_results = {}   # all_results[k][model_name] = {popt, r2, x_fit, y_fit, residuals}
-    for k, arr in ratios.items():
-        x, y = arr["x"], arr["y"]
-        res_dict = fit_dataset(x, y)  # returns dict model_name -> result dict
-        all_results[k] = res_dict
+    # 2) Fit all models to each ratio series
+    all_results = {}
+    for k, data in ratios.items():
+        x, y = data["x"], data["y"]
+        all_results[k] = fit_dataset(x, y)
 
-    # 3) decide best model for this layer by average R² over the three ks
-    #    assume each res_dict has the same keys
+    # 3) Select best model by average R²
     model_names = next(iter(all_results.values())).keys()
-    avg_r2 = {}
-    for m in model_names:
-        scores = [ all_results[k][m]["r2"] for k in ratios ]
-        avg_r2[m] = sum(scores) / len(scores)
+    avg_r2 = {
+        m: np.mean([all_results[k][m]["r2"] for k in ratios])
+        for m in model_names
+    }
     best_model = max(avg_r2, key=avg_r2.get)
 
-    # 4) now plot data + best‐model fit + residuals
+    # 4) Plot data + fit, and residuals
     colors = dict(top1="C0", top2="C1", top3="C2")
     fig, (ax0, ax1) = plt.subplots(2, 1, figsize=(8, 9), sharex=True)
 
-    for k, arr in ratios.items():
-        x, y = arr["x"], arr["y"]
-        res = all_results[k][best_model]
+    # configure x-axis formatting on both panels
+    for ax in (ax0, ax1):
+        ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+        ax.xaxis.set_major_formatter(x_axis_formatter)
+
+    for k, data in ratios.items():
+        x, y, yerr = data["x"], data["y"], data["yerr"]
+        res        = all_results[k][best_model]
         x_fit, y_fit = res["x_fit"], res["y_fit"]
-        resid = res["residuals"]
-        r2 = res["r2"]
+        resid        = res["residuals"]
+        r2           = res["r2"]
 
-        for ax in (ax0, ax1):
-            ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
-            ax.xaxis.set_major_formatter(x_axis_formatter)
-
-        # top panel: data & fit
-        ax0.scatter(x, y,      s=18, color=colors[k], label=f"{k} data")
-        ax0.plot(  x_fit, y_fit, color=colors[k],
-                  label=f"{k} fit (R²={r2:.3f})")
+        # top panel: datapoints with error bars + fit line
+        ax0.errorbar(
+            x, y,
+            yerr=yerr,
+            fmt="o",
+            color=colors[k],
+            label=f"{k} data"
+        )
+        ax0.plot(
+            x_fit, y_fit,
+            color=colors[k],
+            label=f"{k} fit (R²={r2:.3f})"
+        )
 
         # bottom panel: residuals
         mask = x >= IGNORE_STEPS_FOR_FIT
-        ax1.scatter(x[mask], resid[mask],
-                    s=18, color=colors[k], label=f"{k} resid")
+        ax1.scatter(
+            x[mask], resid[mask],
+            s=18, color=colors[k],
+            label=f"{k} resid"
+        )
 
     ax0.set_ylabel("Top-k / Median")
     ax0.legend()
@@ -676,26 +931,70 @@ def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
 
 
 
+
 def _plot_param_grid(
     params: Dict[str, np.ndarray],
     outfile: Path,
     title: str,
-    layers: List[int] = None,
+    layers: List[int] | None = None,
+    chosen: Sequence[int] | Sequence[bool] | None = None,
 ):
     """
-    params : dict { param_name: array_shape=(M,) }
-    layers : list of M layer-indices (1-based) where these params came from
+    Plot per-layer fitted parameters for a model.
+
+    Parameters
+    ----------
+    params : dict[str, ndarray]
+        Mapping {parameter_name: values per layer}.  All arrays must have the
+        same length M.
+    outfile : Path
+        Where to save the PNG (dpi=200).
+    title : str
+        Figure title.
+    layers : list[int] | None, default=None
+        1-based layer indices corresponding to the parameter vectors.  If
+        None, they are taken as [1, …, M].
+    chosen : Sequence[int|bool] | None, default=None
+        Length-M vector with 1/True for the row (layer) that was selected
+        among alternative models and 0/False otherwise.  Selected points are
+        highlighted with a red circle.
     """
 
     param_names = list(params.keys())
+    m = len(next(iter(params.values())))
     if layers is None:
-        layers = [i for i in range(1, len(next(params.values())) + 1)]
+        layers = list(range(1, m + 1))
+    if chosen is None:
+        chosen = np.zeros(m, dtype=bool)
+    chosen = np.asarray(chosen, dtype=bool)
+    if chosen.size != m:
+        raise ValueError(f"'chosen' must have length {m}, got {chosen.size}")
 
-    fig, axs = plt.subplots(len(param_names), 1, figsize=(7, 2 * len(param_names)), sharex=True)
-    fig.suptitle(title + " –  best-model fit parameters", fontsize=16, y=0.96)
+    fig, axs = plt.subplots(
+        len(param_names),
+        1,
+        figsize=(7, 2 * len(param_names)),
+        sharex=True,
+    )
+    fig.suptitle(f"{title} – best-model fit parameters", fontsize=16, y=0.96)
 
-    for ax, pname in zip(axs, param_names):
-        ax.plot(layers, params[pname], marker="o", ms=4, lw=1.2)
+    for ax, pname in zip(np.atleast_1d(axs), param_names):
+        y = params[pname]
+        ax.plot(layers, y, marker="o", ms=4, lw=1.2)
+
+        # Highlight selected rows
+        if chosen.any():
+            ax.plot(
+                np.asarray(layers)[chosen],
+                y[chosen],
+                marker="o",
+                ms=8,
+                mfc="none",
+                mec="red",
+                mew=1.5,
+                linestyle="none",
+            )
+
         ax.set_ylabel(pname, rotation=0, labelpad=15, fontsize=11)
         ax.tick_params(labelsize=9)
         ax.yaxis.set_major_formatter(ScalarFormatter(useMathText=True))
