@@ -6,6 +6,7 @@ from huggingface_hub import hf_hub_download
 rows = []  # Each row will become one entry in the final DataFrame
 
 results_folder = '../results'
+model_choice = 'original_regularized'
 
 print(f"Checking: {os.listdir(results_folder)}")
 
@@ -42,8 +43,7 @@ for model in os.listdir(results_folder):
 
             # Loop over layers
             for layer_idx, layer in enumerate(data):
-                popt = layer["original"]["popt"]
-
+                # Layer specific features
                 row = {
                     "model": model,
                     "layer_index": layer_idx,
@@ -56,13 +56,12 @@ for model in os.listdir(results_folder):
                     "max_position_embeddings": max_position_embeddings,
                     "num_attention_heads": num_attention_heads,
                     "rotary_emb_base": rotary_emb_base,
-                    "rotary_pct": rotary_pct,
-                    "param_a": popt[0],
-                    "param_b": popt[1],
-                    "param_c": popt[2],
-                    "param_d": popt[3],
-                    "param_f": popt[4],
+                    "rotary_pct": rotary_pct
                 }
+                # Layer model fitted parameters for the chosen model
+                popt = {k: v for k, v in zip(layer[model_choice]["param_names"], layer[model_choice]["popt"])}
+                # Add fitted parameters to the row
+                row.update(popt)
 
                 rows.append(row)
 
@@ -73,4 +72,4 @@ for model in os.listdir(results_folder):
 output_df = pd.DataFrame(rows)
 
 # Optionally save it
-output_df.to_csv("fitted_param_dataset.csv", index=False)
+output_df.to_csv(f"layer_{model_choice}_fitted_param_dataset.csv", index=False)
