@@ -38,3 +38,5 @@ for model, checkpoints in checkpoint_dict.items():
 
     else:
         print(f"{model} matches reference checkpoints.")
+
+print(f"Model checkpoint: {sorted(reference_checkpoints)}")
