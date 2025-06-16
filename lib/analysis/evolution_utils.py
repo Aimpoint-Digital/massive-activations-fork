@@ -166,37 +166,50 @@ def _normalise(arr):
     return (arr - mu) / sigma, mu, sigma
 
 # Original parametrization
-def _model_orig(x, a, b, c, d, f):
-    g = f * x + c
-    return a * np.exp(-b * g) * np.log(g) + d
+def _model_orig(x, A, lam, gamma, t0, K):
+    """
+    f(x) = A * exp(-λ * (γ * x + t₀)) * log(γ * x + t₀) + K
+    """
+    g = gamma * x + t0
+    return A * np.exp(- lam * g) * np.log(g) + K
 
-def _jac_orig(x, a, b, c, d, f):
-    g = f * x + c
-    dF_da = np.exp(-b * g) * np.log(g)
-    dF_db = -a * g * np.exp(-b * g) * np.log(g)
-    dF_dc = a * np.exp(-b * g) * (-b * np.log(g) + 1 / g)
-    dF_dd = np.ones_like(x)
-    dF_df = a * np.exp(-b * g) * (-b * np.log(g) + 1 / g) * x
-    return np.vstack((dF_da, dF_db, dF_dc, dF_dd, dF_df)).T
+def _jac_orig(x, A, lam, gamma, t0, K):
+    """
+    Jacobian of the original model:
+    Returns ∂f/∂A, ∂f/∂λ, ∂f/∂γ, ∂f/∂t₀, ∂f/∂K
+    """
+    g = gamma * x + t0
+    dF_dA = np.exp(-lam * g) * np.log(g)
+    dF_dlam = -A * g * np.exp(-lam * g) * np.log(g)
+    dF_dgamma = A * np.exp(-lam * g) * (-lam * np.log(g) + 1 / g) * x
+    dF_dt0 = A * np.exp(-lam * g) * (-lam * np.log(g) + 1 / g)
+    dF_dK = np.ones_like(x)
+    return np.vstack((dF_dA, dF_dlam, dF_dgamma, dF_dt0, dF_dK)).T
 
 def _p0_orig(x, y):
-    p0 = (
-        y.ptp(),                     # a
-        1.0 / (x.std() or 1.0),      # b
-        1.0,                         # c
-        y.min() + y.ptp() / 2,       # d
-        1.0 / (x.ptp() or 1.0),      # f
-    )
-    return p0
+    """
+    Initial parameter guess:
+    A   = range of y
+    λ   = inverse std of x
+    γ   = inverse range of x
+    t₀  = 1.0
+    K   = midrange of y
+    """
+    A   = y.ptp()
+    lam   = 1.0 / (x.std() or 1.0)
+    gamma   = 1.0 / (x.ptp() or 1.0)
+    t0  = 1.0
+    K   = y.min() + A / 2
+    return (A, lam, gamma, t0, K)
 
 register_model(
     name="original",
-    param_names=("a", "b", "c", "d", "f"),
+    param_names=("A", "λ", "γ", "t0", "K"),
     func=_model_orig,
     jac=_jac_orig,
     p0_builder=_p0_orig,
     bounds=([
-        -np.inf, 0, -np.inf, -np.inf, 0
+        -np.inf, 0, 0, -np.inf, -np.inf
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ])
@@ -204,59 +217,71 @@ register_model(
 
 register_model(
     name="original_regularized",
-    param_names=("a", "b", "c", "d", "f"),
+    param_names=("A", "λ", "γ", "t0", "K"),
     func=_model_orig,
     jac=_jac_orig,
     p0_builder=_p0_orig,
     bounds=([
-        -np.inf, 0, -np.inf, -np.inf, 0
+        -np.inf, 0, 0, -np.inf, -np.inf
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ]),
     loss='lsq_custom'
 )
 
-# Re-parameterized model
-def _model_reparam(x, A, A1, B, G, d):
-    E = np.exp(-B * x)
-    return A * E * np.log(x + G) + A1 * E + d
+# Re-parameterized model with greek-style notation:
+def _model_reparam(x, A_1, A_2, beta, tau0, K):
+    """
+    f(x) = exp(-β * x) * (A_1 * log(x + τ0) + A_2) + K
+    """
+    E = np.exp(-beta * x)
+    return E * (A_1 * np.log(x + tau0) + A_2) + K
 
-def _jac_reparam(x, A, A1, B, G, d):
-    E = np.exp(-B * x)
-    L = np.log(x + G)
-    dA  = E * L
-    dA1 = E
-    dB  = -x * (A * E * L + A1 * E)
-    dG  = A * E * (1.0 / (x + G))
-    dd  = np.ones_like(x)
-    return np.vstack((dA, dA1, dB, dG, dd)).T
+def _jac_reparam(x, A_1, A_2, beta, tau0, K):
+    """
+    Jacobian of the reparameterized model:
+    Returns ∂f/∂A_1, ∂f/∂A_2, ∂f/∂β, ∂f/∂τ0, ∂f/∂K
+    """
+    E = np.exp(-beta * x)
+    L = np.log(x + tau0)
+
+    dA_1 = E * L
+    dA_2 = E
+    dbeta = -x * E * (A_1 * L + A_2)
+    dtau0 = A_1 * E / (x + tau0)
+    dK = np.ones_like(x)
+    return np.vstack((dA_1, dA_2, dbeta, dtau0, dK)).T
 
 def _p0_reparam(x, y):
-    # build from orig p0
-    a0, b0, c0, d0, f0 = _p0_orig(x, y)
-    B0 = b0 * f0
-    G0 = c0 / f0
-    A0 = a0 * np.exp(-b0 * c0)
-    A1_0 = A0 * np.log(f0)
-    p0 = (A0, A1_0/100, B0, G0/100, d0)
-    return p0
+    # Build initial guess based on original parametrization
+    A, lam, gamma, t0, K = _p0_orig(x, y)
+    
+    # Reparameterization:
+    # f(x) = A * exp(-λ * (γ x + t0)) * log(γ x + t0) + K
+    #      = A' * exp(-β x) * log(x + τ0) + A_2 * exp(-β x) + K
+    
+    beta = lam * gamma                    # decay rate
+    tau0 = t0 / gamma                   # horizontal shift
+    A_1 = A * np.exp(-lam * t0)      # log amplitude
+    A_2 = A_1 * np.log(gamma)          # pure exp amplitude
+    return (A_1, A_2, beta, tau0, K)
 
 register_model(
     name="reparam",
-    param_names=("A", "A1", "B", "G", "d"),
+    param_names=("A_1", "A_2", "β", "τ0", "K"),
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
     bounds=([
-        -np.inf, -np.inf, 0.0, 1e-6, -np.inf
+        -np.inf, -np.inf, 0.0, -np.inf, -np.inf
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ])
 )
 
-register_model(
+"""register_model(
     name="reparam_hard_bounds",
-    param_names=("A", "A1", "B", "G", "d"),
+    param_names=("A_1", "A_2", "β", "τ0", "K"),
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
@@ -266,16 +291,16 @@ register_model(
         1e+4, 1e+4, 1e+4, 1e+4, 1e+4
     ]),
     #loss='param_cost'
-)
+)"""
 
 register_model(
     name="reparam_regularized",
-    param_names=("A", "A1", "B", "G", "d"),
+    param_names=("A_1", "A_2", "β", "τ0", "K"),
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
     bounds=([
-        -np.inf, -np.inf, 0.0, 1e-6, -np.inf
+        -np.inf, -np.inf, 0.0, -np.inf, -np.inf
     ], [
         np.inf, np.inf, np.inf, np.inf, np.inf
     ]),
@@ -489,11 +514,13 @@ def fit_dataset(
         y_fit = spec["func"](x_fit, *popt)
         resid = y - spec["func"](x, *popt)
         r2 = 1 - resid.dot(resid) / ((y - y.mean())**2).sum()
+        aic = len(y) * np.log(resid.dot(resid) / len(y)) + 2 * len(popt)
         results[name] = {
             "param_names": param_names,
             "popt": popt,
             "pcov": pcov,
             "r2": r2,
+            "aic": aic,
             "x_fit": x_fit,
             "y_fit": y_fit,
             "residuals": resid,
@@ -639,14 +666,19 @@ def plot_all(
 
 
     r2_dict: Dict[str, List[float]] = {}
+    aic_dict: Dict[str, List[float]] = {}
     for layer_id, model_map in enumerate(results):
         for model_name, metrics in model_map.items():
             # ensure a list exists for this model
             r2_dict.setdefault(model_name, []).append(metrics['r2'])
+            aic_dict.setdefault(model_name, []).append(metrics['aic'])
 
     _plot_r2(r2_dict,
              out_dir / "param_r2.png",
              MODEL_TITLE_DICT.get(model_code, model_name))
+    _plot_aic(aic_dict,
+             out_dir / "param_aic.png",
+             MODEL_TITLE_DICT.get(model_code, model_name), invert=True)
 
 
 def _plot_time_series(pbl, outfile, title, x_axis_formatter):
@@ -896,7 +928,7 @@ def _plot_ratio_fit_layer_n(layer_dict, outfile, title, x_axis_formatter, layer_
 # --------------------------------------------------------------------------
 def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
 
-    print(f"R2 is: {r2_arrs}")
+    print(f"Score R2 is: {r2_arrs}")
     # assume all arrays are same length L
     L = len(next(iter(r2_arrs.values())))
     layers = np.arange(1, L + 1)
@@ -929,6 +961,63 @@ def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
     fig.savefig(outfile, dpi=200)
     plt.close(fig)
 
+def _plot_aic(aic_arrs: Dict[str, np.ndarray],
+              outfile: Path,
+              title: str,
+              *,
+              invert: bool = False,
+              pad_ratio: float = 0.05) -> None:
+    """
+    Compare AIC scores layer-by-layer.
+
+    Parameters
+    ----------
+    aic_arrs : Dict[str, np.ndarray]
+        Mapping  model-name → 1-D array of AIC scores (lower is better).
+    outfile : Path
+        Where the PNG gets written.
+    title : str
+        Figure title (text before the “-- AIC Comparison” suffix).
+    invert : bool, optional
+        If True, the y-axis is flipped so *better* (lower) values appear on top.
+        Default False keeps the usual orientation.
+    pad_ratio : float, optional
+        Fractional padding added above/below the global min/max to avoid crowding.
+    """
+    print(f"AIC scores: {aic_arrs}")
+
+    L = len(next(iter(aic_arrs.values())))          # assume equal length
+    layers = np.arange(1, L + 1)
+
+    fig, ax = plt.subplots(figsize=(7, 3.5))
+    fig.suptitle(f"{title} -- AIC Comparison", fontsize=16, y=0.96)
+
+    # find global extremum first, then add a ±pad_ratio margin
+    all_scores = np.concatenate(list(aic_arrs.values()))
+    ymin, ymax = all_scores.min(), all_scores.max()
+    pad = (ymax - ymin) * pad_ratio if ymax > ymin else 1.0
+    ymin, ymax = ymin - pad, ymax + pad
+
+    for name, aic_arr in aic_arrs.items():
+        ax.plot(layers, aic_arr,
+                marker="o", ms=5, lw=1.5,
+                label=name)
+
+    ax.set_xlabel("Layer index", fontsize=12)
+    ax.set_ylabel("AIC", fontsize=12)
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.tick_params(labelsize=10)
+
+    ax.set_ylim(ymin, ymax)
+    if invert:                       # flip so "good" is higher up, if desired
+        ax.invert_yaxis()
+
+    ax.legend(title="Model", fontsize=10)
+    ax.grid(True, alpha=0.35)
+
+    fig.tight_layout(rect=[0, 0.04, 1, 0.93])
+    fig.savefig(outfile, dpi=200)
+    plt.close(fig)
 
 
 
