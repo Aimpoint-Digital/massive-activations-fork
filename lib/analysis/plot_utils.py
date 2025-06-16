@@ -1,15 +1,9 @@
 import os
 
 import numpy as np
-import torch
 import matplotlib.pyplot as plt
 import seaborn as sns
 import matplotlib
-import matplotlib.gridspec as gridspec
-from matplotlib.patheffects import withStroke
-from collections import defaultdict
-from mpl_toolkits import mplot3d
-from mpl_toolkits.mplot3d import axes3d
 
 matplotlib.rcParams['pgf.texsystem'] = 'pdflatex'
 matplotlib.rcParams.update({
