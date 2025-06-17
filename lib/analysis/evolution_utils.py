@@ -181,11 +181,17 @@ class PBLSeriesLoader:
         for i in range(len(self.pbl)):
             num_mean = self.pbl[i][f"top{k}_mean"]
             num_std = self.pbl[i][f"top{k}_std"]
-            denom = self.pbl[i]["median_mean"]
+            denom_mean = self.pbl[i]["median_mean"]
+            denom_std = self.pbl[i]["median_std"]
             tmp = []
-            for (v, s), (d, _), (st, _) in zip(num_mean, denom, num_std):
+            for (v, s), (d, _), (st, _), (ds, _) in zip(num_mean, denom_mean, num_std, denom_std):
                 if d != 0:
-                    tmp.append((v / d, st / d, s))
+                    ratio = v / d
+                    if v != 0:
+                        ratio_err = ratio * math.sqrt((st / v) ** 2 + (ds / d) ** 2)
+                    else:
+                        ratio_err = abs(st / d)
+                    tmp.append((ratio, ratio_err, s))
             y = np.array([t[0] for t in tmp], dtype=float)
             yerr = np.array([t[1] for t in tmp], dtype=float)
             x = np.array([t[2] for t in tmp], dtype=float)
@@ -398,7 +404,7 @@ def _int_step(x, _pos=None):
     return str(int(x))
 
 def plot_series_results(
-    series_map: Dict[str, List[LayerSeries]],
+    series_by_layer: List[LayerSeries],
     results: list,
     series_name: str,
     model_code: str,
@@ -412,13 +418,11 @@ def plot_series_results(
     x_axis_formatter = _kfmt if config.get("k_ticks", False) else _int_step
 
     _plot_ratio_time_series(
-        series_map,
+        {series_name: series_by_layer},
         out_dir / f"time_series_{series_name}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         x_axis_formatter,
     )
-
-    series_by_layer = series_map[series_name]
 
     _plot_fit_layer_n(
         series_by_layer[0],

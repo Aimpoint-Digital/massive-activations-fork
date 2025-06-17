@@ -12,6 +12,9 @@ from evolution_utils import (
     PBLSeriesLoader,
     plot_time_series,
     plot_series_results,
+    _plot_ratio_time_series,
+    _kfmt,
+    _int_step,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -26,16 +29,27 @@ def fit(result_root: str, model_code: str, outdir: str = "plots/evolution") -> N
 
 
 def time_series(result_root: str, model_code: str, outdir: str = "plots/evolution") -> None:
-    """Plot Top-k and median series."""
+    """Plot Top-k/median magnitude and ratio series."""
     root = Path(result_root) / model_code
     stats = load_stats_dir(root / "stats")
     pbl = view_data_by_layer(stats)
 
+    out_dir = Path(outdir) / model_code
     plot_time_series(
         pbl,
-        Path(outdir) / model_code,
+        out_dir,
         model_code.replace("_", " ").title(),
         k_ticks=True if "pythia" in model_code else False,
+    )
+
+    loader = PBLSeriesLoader(pbl)
+    series_map = loader.ratio_top_series()
+    xfmt = _kfmt if "pythia" in model_code else _int_step
+    _plot_ratio_time_series(
+        series_map,
+        out_dir / "time_series_ratio.png",
+        model_code.replace("_", " ").title(),
+        xfmt,
     )
 
 
@@ -52,16 +66,10 @@ def plot(
     ratio, top1, median = load_layer_fits(Path(outdir) / model_code)
     loader = PBLSeriesLoader(pbl)
 
-    series_map_single = {
-        "ratio": {"ratio": loader.ratio_top1_median()},
-        "top1": {"top1": loader.top1_series()},
-        "median": {"median": loader.median_series()},
-    }
-
-    series_map_multi = {
-        "ratio": loader.ratio_top_series(),
-        "top1": {"top1": loader.top1_series()},
-        "median": {"median": loader.median_series()},
+    series_map = {
+        "ratio": loader.ratio_top1_median(),
+        "top1": loader.top1_series(),
+        "median": loader.median_series(),
     }
 
     if isinstance(quantities, str):
@@ -74,9 +82,9 @@ def plot(
 
     for q in quantities:
         plot_series_results(
-            series_map_multi[q] if q == "ratio" else series_map_single[q],
+            series_map[q],
             results_map[q],
-            q if q != "ratio" else "ratio",
+            q,
             model_code=model_code,
             model_name=model_code.replace("_", " ").title(),
             out_dir=Path(outdir) / model_code,

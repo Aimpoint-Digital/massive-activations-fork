@@ -374,9 +374,9 @@ if __name__ == "__main__":
 
         loader = PBLSeriesLoader(pbl)
         series_single = {
-            "ratio": loader.ratio_top_series(),
-            "top1": {"top1": loader.top1_series()},
-            "median": {"median": loader.median_series()},
+            "ratio": loader.ratio_top1_median(),
+            "top1": loader.top1_series(),
+            "median": loader.median_series(),
         }
 
         for name, res in {"ratio": ratio, "top1": top1, "median": median}.items():
