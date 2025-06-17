@@ -350,13 +350,45 @@ if __name__ == "__main__":
     elif args.exp6:
         # Needs further testing
         from lib.analysis.evolution_utils import (
-            load_stats_dir, view_data_by_layer, plot_all
+            load_stats_dir,
+            view_data_by_layer,
+            fit_all,
+            load_layer_fits,
+            PBLSeriesLoader,
+            plot_time_series,
+            plot_series_results,
         )
         res_root = Path(args.savedir) / ".." / "results" / args.model
-        stats   = load_stats_dir(res_root / "stats", layer_size=36)
-        pbl     = view_data_by_layer(stats, layer_size=36)
-        plot_all(pbl, args.model, lib.analysis.plot_utils_llm.MODEL_TITLE_DICT[args.model],
-                Path(args.savedir) / "evolution_plots")
+        stats = load_stats_dir(res_root / "stats", layer_size=36)
+        pbl = view_data_by_layer(stats, layer_size=36)
+        out_dir = Path(args.savedir) / "evolution_plots"
+        fit_all(pbl, out_dir)
+        ratio, top1, median = load_layer_fits(out_dir)
+        title = lib.analysis.plot_utils_llm.MODEL_TITLE_DICT[args.model]
+        plot_time_series(
+            pbl,
+            out_dir,
+            title,
+            k_ticks=False,
+        )
+
+        loader = PBLSeriesLoader(pbl)
+        series_single = {
+            "ratio": loader.ratio_top_series(),
+            "top1": {"top1": loader.top1_series()},
+            "median": {"median": loader.median_series()},
+        }
+
+        for name, res in {"ratio": ratio, "top1": top1, "median": median}.items():
+            plot_series_results(
+                series_single[name],
+                res,
+                name,
+                args.model,
+                title,
+                out_dir,
+                {},
+            )
 
 
     print(f"Took {start_0 - time.time()} seconds to do experiment and plots")

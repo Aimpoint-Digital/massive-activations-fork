@@ -7,6 +7,7 @@ import re, json
 from pathlib import Path
 from typing import Dict, List, Tuple, Sequence, Any
 from collections import defaultdict
+from dataclasses import dataclass
 
 import matplotlib as mpl
 import matplotlib.pyplot as plt
@@ -29,6 +30,11 @@ mpl.rcParams.update({
 })
 
 IGNORE_STEPS_FOR_FIT = 0
+
+# Filenames used to persist curve-fit results
+FIT_RATIO_FILE = "layer_fit_params.json"
+FIT_TOP1_FILE = "layer_fit_params_top1.json"
+FIT_MEDIAN_FILE = "layer_fit_params_median.json"
 
 # -------------------------------------------------
 # 1.  Data ingestion utilities
@@ -127,6 +133,118 @@ def _to_json_serializable(obj: Any) -> Any:
         return [_to_json_serializable(v) for v in obj]
     else:
         return obj
+
+# ---------------------------------------------------------------------------
+# Utility helpers
+# ---------------------------------------------------------------------------
+
+@dataclass
+class LayerSeries:
+    """Simple container for a 1‑D time series with optional error bars."""
+
+    x: np.ndarray
+    y: np.ndarray
+    yerr: np.ndarray | None = None
+
+
+class PBLSeriesLoader:
+    """Create specific time series from ``patterns_by_layer`` dicts."""
+
+    def __init__(self, pbl: Dict[int, Dict[str, List[Tuple[float, int]]]]):
+        self.pbl = pbl
+
+    def top1_series(self) -> List[LayerSeries]:
+        series = []
+        for i in range(len(self.pbl)):
+            vals = self.pbl[i]["top1_mean"]
+            err = self.pbl[i]["top1_std"]
+            y = np.array([v for v, _ in vals], dtype=float)
+            yerr = np.array([v for v, _ in err], dtype=float)
+            x = np.array([s for _, s in vals], dtype=float)
+            series.append(LayerSeries(x=x, y=y, yerr=yerr))
+        return series
+
+    def median_series(self) -> List[LayerSeries]:
+        series = []
+        for i in range(len(self.pbl)):
+            vals = self.pbl[i]["median_mean"]
+            err = self.pbl[i]["median_std"]
+            y = np.array([v for v, _ in vals], dtype=float)
+            yerr = np.array([v for v, _ in err], dtype=float)
+            x = np.array([s for _, s in vals], dtype=float)
+            series.append(LayerSeries(x=x, y=y, yerr=yerr))
+        return series
+
+    def ratio_topk_median(self, k: int) -> List[LayerSeries]:
+        """Return (Top-k / Median) series for each layer."""
+        series = []
+        for i in range(len(self.pbl)):
+            num_mean = self.pbl[i][f"top{k}_mean"]
+            num_std = self.pbl[i][f"top{k}_std"]
+            denom = self.pbl[i]["median_mean"]
+            tmp = []
+            for (v, s), (d, _), (st, _) in zip(num_mean, denom, num_std):
+                if d != 0:
+                    tmp.append((v / d, st / d, s))
+            y = np.array([t[0] for t in tmp], dtype=float)
+            yerr = np.array([t[1] for t in tmp], dtype=float)
+            x = np.array([t[2] for t in tmp], dtype=float)
+            series.append(LayerSeries(x=x, y=y, yerr=yerr))
+        return series
+
+    def ratio_top1_median(self) -> List[LayerSeries]:
+        return self.ratio_topk_median(1)
+
+    def ratio_top_series(self, ks=(1, 2, 3)) -> Dict[str, List[LayerSeries]]:
+        """Return a mapping of Top‑k/Median series for multiple k."""
+        out = {}
+        for k in ks:
+            key = "ratio" if k == 1 else f"ratio{k}"
+            out[key] = self.ratio_topk_median(k)
+        return out
+
+
+def compute_layer_fits(loader: PBLSeriesLoader) -> Tuple[list, list, list]:
+    """Fit ratio, top‑1 and median series for all layers."""
+    ratio_series = loader.ratio_top1_median()
+    top1_series = loader.top1_series()
+    median_series = loader.median_series()
+
+    ratio_results = fit_layers(ratio_series)
+    top1_results = fit_layers(top1_series)
+    median_results = fit_layers(median_series)
+
+    return ratio_results, top1_results, median_results
+
+
+def save_layer_fits(loader: PBLSeriesLoader, out_dir: Path) -> None:
+    """Compute fits and store them as JSON files."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    ratio, top1, median = compute_layer_fits(loader)
+    with open(out_dir / FIT_RATIO_FILE, "w") as fp:
+        json.dump(_to_json_serializable(ratio), fp, indent=2)
+    with open(out_dir / FIT_TOP1_FILE, "w") as fp:
+        json.dump(_to_json_serializable(top1), fp, indent=2)
+    with open(out_dir / FIT_MEDIAN_FILE, "w") as fp:
+        json.dump(_to_json_serializable(median), fp, indent=2)
+
+
+def load_layer_fits(out_dir: Path) -> Tuple[list, list, list]:
+    """Load previously computed fits from ``out_dir``."""
+    with open(out_dir / FIT_RATIO_FILE) as fp:
+        ratio = json.load(fp)
+    with open(out_dir / FIT_TOP1_FILE) as fp:
+        top1 = json.load(fp)
+    with open(out_dir / FIT_MEDIAN_FILE) as fp:
+        median = json.load(fp)
+    return ratio, top1, median
+
+
+def fit_all(patterns_by_layer, out_dir: Path) -> None:
+    """Compute curve fits for ``patterns_by_layer`` and save them to ``out_dir``."""
+    loader = PBLSeriesLoader(patterns_by_layer)
+    save_layer_fits(loader, out_dir)
+
     
 # -------------------------------------------------
 # 2.  Curve-fitting utilities
@@ -242,31 +360,14 @@ def fit_dataset(
 
     return results
 
-def fit_layers(
-    pbl: Dict[int, Dict[str, List[Tuple[float, int]]]],
-    kind: str = "top1_mean", 
-) -> Tuple[Dict[str, np.ndarray], np.ndarray]:
-    """
-    Fit *topn / median* ratio for every layer in `pbl`.
 
-    Returns
-    -------
-    params :  dict of shape {name: (L,)}
-              names = ('a','b','c','d','f')
-    r2      :  (L,)  coefficient of determination for each layer
-    """
-    L = len(pbl)
-    results = [{} for _ in range(L)]
-
-    for i in range(L):
-        med     = pbl[i]["median_mean"]
-        top     = pbl[i][kind]
-        ratio   = [(t/m, step) for (m, step), (t, _) in zip(med, top) if m != 0]
-        y = np.array([r[0] for r in ratio], dtype=float)
-        x = np.array([r[1] for r in ratio], dtype=float)
-
-        results[i] = fit_dataset(x, y)
-
+def fit_layers(series_by_layer: List[LayerSeries]):
+    """Fit time series for each layer."""
+    results = []
+    for series in series_by_layer:
+        x = series.x
+        y = series.y
+        results.append(fit_dataset(x, y))
     return results
 
 def _get_best_fit_from_results(results: list):
@@ -296,112 +397,125 @@ def _kfmt(x, _pos=None):
 def _int_step(x, _pos=None):
     return str(int(x))
 
-def plot_all(
-    patterns_by_layer,
+def plot_series_results(
+    series_map: Dict[str, List[LayerSeries]],
+    results: list,
+    series_name: str,
     model_code: str,
     model_name: str,
     out_dir: Path,
-    config: dict
-):
-    """
-    Replicates the three notebook plots *plus* the curve-fit panel for layer 0.
-    Delegates most heavy lifting to existing `plot_utils_llm`; only the new
-    “ratio + fit” graphic is drawn here.
-    """
+    config: dict,
+) -> None:
+    """Plot diagnostics for a fitted time series."""
 
     out_dir.mkdir(parents=True, exist_ok=True)
+    x_axis_formatter = _kfmt if config.get("k_ticks", False) else _int_step
 
-    x_axis_formatter = _kfmt if config.get('k_ticks', False) else _int_step
+    _plot_ratio_time_series(
+        series_map,
+        out_dir / f"time_series_{series_name}.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+        x_axis_formatter,
+    )
 
-    # ---------- 1 · median & top-3 time-series (per layer) ----------
-    # same logic as notebook but wrapped in a helper:
-    _plot_time_series(patterns_by_layer, out_dir / "time_series_magnitudes.png",
-                      MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter)
-    
-    _plot_ratio_time_series(patterns_by_layer,
-                            out_dir / "time_series_ratio.png",
-                            MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter)
+    series_by_layer = series_map[series_name]
 
-    # ---------- 2 · ratio curves + fit for layer 0, mid, and last ----------
-    _plot_ratio_fit_layer_n(patterns_by_layer[0], out_dir / "ratio_fit_layer_0.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = 0,)
-    mid_n = len(patterns_by_layer)//2
-    _plot_ratio_fit_layer_n(patterns_by_layer[mid_n], out_dir / f"ratio_fit_layer_{mid_n}.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = mid_n)
-    last_n = len(patterns_by_layer) - 1
-    _plot_ratio_fit_layer_n(patterns_by_layer[last_n], out_dir / f"ratio_fit_layer_{last_n}.png",
-                           MODEL_TITLE_DICT.get(model_code, model_name), x_axis_formatter, layer_id = last_n)
-    
+    _plot_fit_layer_n(
+        series_by_layer[0],
+        results[0],
+        series_name,
+        out_dir / f"{series_name}_fit_layer_0.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+        x_axis_formatter,
+        layer_id=0,
+    )
+    mid_n = len(series_by_layer) // 2
+    _plot_fit_layer_n(
+        series_by_layer[mid_n],
+        results[mid_n],
+        series_name,
+        out_dir / f"{series_name}_fit_layer_{mid_n}.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+        x_axis_formatter,
+        layer_id=mid_n,
+    )
+    last_n = len(series_by_layer) - 1
+    _plot_fit_layer_n(
+        series_by_layer[last_n],
+        results[last_n],
+        series_name,
+        out_dir / f"{series_name}_fit_layer_{last_n}.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+        x_axis_formatter,
+        layer_id=last_n,
+    )
 
-    # ---------- 3 · layer‑wise fit parameters + R² ----------
-    results  = fit_layers(patterns_by_layer, kind="top1_mean")
     best_model_per_layer = _get_best_fit_from_results(results)
 
-    # ——— dump to JSON for later analysis ———
-    with open(out_dir / "layer_fit_params.json", "w") as fp:
-        json.dump(_to_json_serializable(results), fp, indent=2)
+    param_grid = defaultdict(lambda: defaultdict(list))
+    layers_grid = defaultdict(list)
+    chosen_grid = defaultdict(list)
 
-    param_grid   = defaultdict(lambda: defaultdict(list))
-    layers_grid  = defaultdict(list)
-    chosen_grid  = defaultdict(list)
-
-    # now for each model, collect its params and call a filtered plot
     for layer_idx, layer_result in enumerate(results):
-        human_layer = layer_idx + 1                         # 1-based for plots
-        for model_name, fit in layer_result.items():
-            # store parameter values
+        human_layer = layer_idx + 1
+        for mname, fit in layer_result.items():
             for pname, val in zip(fit["param_names"], fit["popt"]):
-                param_grid[model_name][pname].append(val)
-            # store layer index
-            layers_grid[model_name].append(human_layer)
-            # “chosen” mask: True if this model was the best for that layer
-            chosen_grid[model_name].append(
-                model_name == best_model_per_layer[layer_idx]
-            )
+                param_grid[mname][pname].append(val)
+            layers_grid[mname].append(human_layer)
+            chosen_grid[mname].append(mname == best_model_per_layer[layer_idx])
 
-        for model_name in param_grid.keys():
-            params_to_plot = {
-                pname: np.asarray(vals) for pname, vals in param_grid[model_name].items()
-            }
-            layers = layers_grid[model_name]
-            chosen = chosen_grid[model_name]
+    for mname in param_grid.keys():
+        params_to_plot = {
+            pname: np.asarray(vals) for pname, vals in param_grid[mname].items()
+        }
+        layers = layers_grid[mname]
+        chosen = chosen_grid[mname]
 
-            outfile = out_dir / f"param_grid_{model_name}.png"
-            title   = MODEL_TITLE_DICT.get(model_name, model_name)   # pretty label
+        outfile = out_dir / f"param_grid_{series_name}_{mname}.png"
+        title = MODEL_TITLE_DICT.get(mname, mname)
 
-            _plot_param_grid(
-                params_to_plot,
-                outfile,
-                title,
-                layers=layers,
-                chosen=chosen,          # new argument in the updated _plot_param_grid
-            )
-
+        _plot_param_grid(
+            params_to_plot,
+            outfile,
+            title,
+            layers=layers,
+            chosen=chosen,
+        )
 
     r2_dict: Dict[str, List[float]] = {}
     aic_dict: Dict[str, List[float]] = {}
     for layer_id, model_map in enumerate(results):
-        for model_name, metrics in model_map.items():
-            # ensure a list exists for this model
-            r2_dict.setdefault(model_name, []).append(metrics['r2'])
-            aic_dict.setdefault(model_name, []).append(metrics['aic'])
+        for mname, metrics in model_map.items():
+            r2_dict.setdefault(mname, []).append(metrics["r2"])
+            aic_dict.setdefault(mname, []).append(metrics["aic"])
 
-    _plot_r2(r2_dict,
-             out_dir / "param_r2.png",
-             MODEL_TITLE_DICT.get(model_code, model_name))
-    _plot_aic(aic_dict,
-             out_dir / "param_aic.png",
-             MODEL_TITLE_DICT.get(model_code, model_name), invert=True)
+    _plot_r2(
+        r2_dict,
+        out_dir / f"param_r2_{series_name}.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+    )
+    _plot_aic(
+        aic_dict,
+        out_dir / f"param_aic_{series_name}.png",
+        MODEL_TITLE_DICT.get(model_code, model_name),
+        invert=True,
+    )
 
 
-def _plot_time_series(pbl, outfile, title, x_axis_formatter):
-    """
-    Show Top-k curves (left y-axis) and Median (right y-axis) for every layer.
+def plot_time_series(
+    pbl: Dict[int, Dict[str, List[Tuple[float, int]]]],
+    out_dir: Path,
+    title: str,
+    k_ticks: bool = False,
+) -> None:
+    """Plot Top-k and median activation series for every layer."""
 
-    * 18x14 in canvas, 8 pt tick labels
-    * x-ticks formatted as 0 k, 60 k, …
-    * median plotted on `ax.twinx()` with its own scale
-    """
+    out_dir.mkdir(parents=True, exist_ok=True)
+    x_axis_formatter = _kfmt if k_ticks else _int_step
+
+    outfile = out_dir / "time_series_magnitudes.png"
+
+    # 18×14 in canvas, 8 pt tick labels
 
     L = len(pbl)
     n = math.ceil(math.sqrt(L))              # rows = cols
@@ -482,45 +596,32 @@ def _plot_time_series(pbl, outfile, title, x_axis_formatter):
 # --------------------------------------------------------------------------
 # NEW helper : ratio curves (Top‑k / Median) for every layer
 # --------------------------------------------------------------------------
-def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
-    """
-    Make an NxN grid; for each layer plot
-        •  (Top1 / Median)
-        •  (Top2 / Median)
-        •  (Top3 / Median)
-    on the same y-axis, shading ±1σ around each curve.
-    """
-    L = len(pbl)
+def _plot_ratio_time_series(series_map: Dict[str, List[LayerSeries]], outfile, title, x_axis_formatter):
+    """Plot one or more per-layer time series on an ``n×n`` grid."""
+
+    L = len(next(iter(series_map.values())))
     n = math.ceil(math.sqrt(L))
     fig, axs = plt.subplots(n, n, figsize=(18, 14), sharex=False)
-    fig.suptitle(title + " - Top k / Median", fontsize=20, y=0.97)
+    fig.suptitle(title, fontsize=20, y=0.97)
 
-    kinds   = ("top1", "top2", "top3")
-    colours = ("C0",   "C1",   "C2")
+    names = list(series_map.keys())
+    colours = [f"C{i}" for i in range(len(names))]
 
     for i in range(L):
-        ax  = axs[i // n, i % n]
-        dat = pbl[i]
+        ax = axs[i // n, i % n]
 
-        # shared x-axis: steps from the median series
-        steps    = np.array([step for (_, step) in dat["median_mean"]], dtype=float)
-        med_mean = np.array([val  for (val, _) in dat["median_mean"]], dtype=float)
-
-        for k, c in zip(kinds, colours):
-            top_mean  = np.array([val  for (val, _) in dat[f"{k}_mean"]], dtype=float)
-            top_std   = np.array([val  for (val, _) in dat[f"{k}_std"]],  dtype=float)
-            ratio_mean = np.divide(top_mean, med_mean, where=med_mean != 0)
-            ratio_std  = top_std / med_mean
-
-            ax.plot(   steps, ratio_mean, color=c, lw=1.1)
-            ax.fill_between(
-                steps,
-                ratio_mean - ratio_std,
-                ratio_mean + ratio_std,
-                color=c,
-                alpha=0.2,
-                linewidth=0,
-            )
+        for name, colour in zip(names, colours):
+            s = series_map[name][i]
+            ax.plot(s.x, s.y, color=colour, lw=1.1)
+            if s.yerr is not None:
+                ax.fill_between(
+                    s.x,
+                    s.y - s.yerr,
+                    s.y + s.yerr,
+                    color=colour,
+                    alpha=0.2,
+                    linewidth=0,
+                )
 
         ax.set_title(f"Layer {i+1}", fontsize=9, pad=2)
         ax.tick_params(labelsize=8, length=2)
@@ -528,16 +629,11 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
         ax.xaxis.set_major_formatter(x_axis_formatter)
         ax.grid(True, linewidth=0.3, alpha=0.45)
 
-    # hide empty panels
     for j in range(L, n * n):
         axs[j // n, j % n].axis("off")
 
-    # global legend
-    handles = [
-        Line2D([0], [0], color=c, lw=2, label=k.capitalize())
-        for k, c in zip(kinds, colours)
-    ]
-    fig.legend(handles=handles, loc="lower center", ncol=3,
+    handles = [Line2D([0], [0], color=c, lw=2, label=name) for c, name in zip(colours, names)]
+    fig.legend(handles=handles, loc="lower center", ncol=len(names),
                bbox_to_anchor=(0.5, 0.01), fontsize=10)
 
     fig.tight_layout(rect=[0, 0.04, 1, 0.94])
@@ -546,89 +642,48 @@ def _plot_ratio_time_series(pbl, outfile, title, x_axis_formatter):
 
 
 
-def _plot_ratio_fit_layer_n(layer_dict, outfile, title, x_axis_formatter, layer_id=0):
-    """
-    Plot the Top-k/Median ratios and best-model fit for a single layer,
-    showing each datapoint with ±1σ error bars.
-    """
-    # 1) Build mean ± std ratio series
-    steps    = np.array([step for (_, step) in layer_dict["median_mean"]], dtype=float)
-    med_mean = np.array([val  for (val, _) in layer_dict["median_mean"]], dtype=float)
+def _plot_fit_layer_n(
+    series: LayerSeries,
+    layer_result: Dict[str, Any],
+    quantity: str,
+    outfile: Path,
+    title: str,
+    x_axis_formatter,
+    layer_id: int = 0,
+):
+    """Plot a single-layer series with best-model fit and residuals."""
 
-    ratios = {}
-    for k in ("top1", "top2", "top3"):
-        top_mean   = np.array([val  for (val, _) in layer_dict[f"{k}_mean"]], dtype=float)
-        top_std    = np.array([val  for (val, _) in layer_dict[f"{k}_std"]],  dtype=float)
-        ratio_mean = top_mean / med_mean
-        ratio_std  = top_std  / med_mean
-        ratios[k]  = {"x": steps, "y": ratio_mean, "yerr": ratio_std}
+    # Determine best model by R²
+    best_model = max(layer_result.items(), key=lambda kv: kv[1]["r2"])[0]
+    best_res = layer_result[best_model]
 
-    # 2) Fit all models to each ratio series
-    all_results = {}
-    for k, data in ratios.items():
-        x, y = data["x"], data["y"]
-        all_results[k] = fit_dataset(x, y)
+    x, y, yerr = series.x, series.y, series.yerr
+    x_fit, y_fit = best_res["x_fit"], best_res["y_fit"]
+    resid = best_res["residuals"]
 
-    # 3) Select best model by average R²
-    model_names = next(iter(all_results.values())).keys()
-    avg_r2 = {
-        m: np.mean([all_results[k][m]["r2"] for k in ratios])
-        for m in model_names
-    }
-    best_model = max(avg_r2, key=avg_r2.get)
-
-    # 4) Plot data + fit, and residuals
-    colors = dict(top1="C0", top2="C1", top3="C2")
     fig, (ax0, ax1) = plt.subplots(2, 1, figsize=(8, 9), sharex=True)
 
-    # configure x-axis formatting on both panels
     for ax in (ax0, ax1):
         ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
         ax.xaxis.set_major_formatter(x_axis_formatter)
 
-    for k, data in ratios.items():
-        x, y, yerr = data["x"], data["y"], data["yerr"]
-        res        = all_results[k][best_model]
-        x_fit, y_fit = res["x_fit"], res["y_fit"]
-        resid        = res["residuals"]
-        r2           = res["r2"]
-
-        # top panel: datapoints with error bars + fit line
-        ax0.errorbar(
-            x, y,
-            yerr=yerr,
-            fmt="o",
-            color=colors[k],
-            label=f"{k} data"
-        )
-        ax0.plot(
-            x_fit, y_fit,
-            color=colors[k],
-            label=f"{k} fit (R²={r2:.3f})"
-        )
-
-        # bottom panel: residuals
-        mask = x >= IGNORE_STEPS_FOR_FIT
-        ax1.scatter(
-            x[mask], resid[mask],
-            s=18, color=colors[k],
-            label=f"{k} resid"
-        )
-
-    ax0.set_ylabel("Top-k / Median")
+    ax0.errorbar(x, y, yerr=yerr, fmt="o", color="C0", label="data")
+    ax0.plot(x_fit, y_fit, color="C1", label=f"fit ({best_model})")
+    ax0.set_ylabel(quantity)
     ax0.legend()
     ax0.grid(True)
 
+    mask = x >= IGNORE_STEPS_FOR_FIT
+    ax1.scatter(x[mask], resid[mask], s=18, color="C0")
     ax1.axhline(0, ls="--", color="k")
     ax1.set_xlabel("Step")
     ax1.set_ylabel("Residual")
-    ax1.legend()
     ax1.grid(True)
 
     fig.suptitle(
         f"{title} — Layer {layer_id+1} — best model: {best_model}",
         fontsize=14,
-        y=0.95
+        y=0.95,
     )
     fig.tight_layout(rect=[0, 0.03, 1, 0.93])
     fig.savefig(outfile, dpi=150)
