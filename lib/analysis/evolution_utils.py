@@ -664,7 +664,7 @@ def _plot_fit_layer_n(
     x, y, yerr = series.x, series.y, series.yerr
     x_fit = x
     y_fit = MODELS[best_model]["func"](x_fit, *best_res["popt"])
-    resid = best_res["residuals"]
+    resid = np.asarray(best_res["residuals"], dtype=float)
 
     fig, (ax0, ax1) = plt.subplots(2, 1, figsize=(8, 9), sharex=True)
 
