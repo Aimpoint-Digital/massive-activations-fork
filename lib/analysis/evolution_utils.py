@@ -36,6 +36,13 @@ FIT_RATIO_FILE = "layer_fit_params.json"
 FIT_TOP1_FILE = "layer_fit_params_top1.json"
 FIT_MEDIAN_FILE = "layer_fit_params_median.json"
 
+# Subdirectories for organised output
+SERIES_DIRNAME = "series"
+FIT_PLOTS_DIRNAME = "fits"
+PARAMS_DIRNAME = "params"
+METRICS_DIRNAME = "metrics"
+FIT_PARAM_DIRNAME = "fit_params"
+
 # -------------------------------------------------
 # 1.  Data ingestion utilities
 # -------------------------------------------------
@@ -225,23 +232,25 @@ def compute_layer_fits(loader: PBLSeriesLoader) -> Tuple[list, list, list]:
 
 def save_layer_fits(loader: PBLSeriesLoader, out_dir: Path) -> None:
     """Compute fits and store them as JSON files."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+    json_dir = out_dir / FIT_PARAM_DIRNAME
+    json_dir.mkdir(parents=True, exist_ok=True)
     ratio, top1, median = compute_layer_fits(loader)
-    with open(out_dir / FIT_RATIO_FILE, "w") as fp:
+    with open(json_dir / FIT_RATIO_FILE, "w") as fp:
         json.dump(_to_json_serializable(ratio), fp, indent=2)
-    with open(out_dir / FIT_TOP1_FILE, "w") as fp:
+    with open(json_dir / FIT_TOP1_FILE, "w") as fp:
         json.dump(_to_json_serializable(top1), fp, indent=2)
-    with open(out_dir / FIT_MEDIAN_FILE, "w") as fp:
+    with open(json_dir / FIT_MEDIAN_FILE, "w") as fp:
         json.dump(_to_json_serializable(median), fp, indent=2)
 
 
 def load_layer_fits(out_dir: Path) -> Tuple[list, list, list]:
     """Load previously computed fits from ``out_dir``."""
-    with open(out_dir / FIT_RATIO_FILE) as fp:
+    json_dir = out_dir / FIT_PARAM_DIRNAME
+    with open(json_dir / FIT_RATIO_FILE) as fp:
         ratio = json.load(fp)
-    with open(out_dir / FIT_TOP1_FILE) as fp:
+    with open(json_dir / FIT_TOP1_FILE) as fp:
         top1 = json.load(fp)
-    with open(out_dir / FIT_MEDIAN_FILE) as fp:
+    with open(json_dir / FIT_MEDIAN_FILE) as fp:
         median = json.load(fp)
     return ratio, top1, median
 
@@ -414,12 +423,21 @@ def plot_series_results(
 ) -> None:
     """Plot diagnostics for a fitted time series."""
 
-    out_dir.mkdir(parents=True, exist_ok=True)
+    series_dir = out_dir / SERIES_DIRNAME
+    fits_dir = out_dir / FIT_PLOTS_DIRNAME / series_name
+    params_dir = out_dir / PARAMS_DIRNAME
+    metrics_dir = out_dir / METRICS_DIRNAME
+
+    series_dir.mkdir(parents=True, exist_ok=True)
+    fits_dir.mkdir(parents=True, exist_ok=True)
+    params_dir.mkdir(parents=True, exist_ok=True)
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+
     x_axis_formatter = _kfmt if config.get("k_ticks", False) else _int_step
 
     _plot_ratio_time_series(
         {series_name: series_by_layer},
-        out_dir / f"time_series_{series_name}.png",
+        series_dir / f"{series_name}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         x_axis_formatter,
     )
@@ -428,7 +446,7 @@ def plot_series_results(
         series_by_layer[0],
         results[0],
         series_name,
-        out_dir / f"{series_name}_fit_layer_0.png",
+        fits_dir / f"layer_0.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         x_axis_formatter,
         layer_id=0,
@@ -438,7 +456,7 @@ def plot_series_results(
         series_by_layer[mid_n],
         results[mid_n],
         series_name,
-        out_dir / f"{series_name}_fit_layer_{mid_n}.png",
+        fits_dir / f"layer_{mid_n}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         x_axis_formatter,
         layer_id=mid_n,
@@ -448,7 +466,7 @@ def plot_series_results(
         series_by_layer[last_n],
         results[last_n],
         series_name,
-        out_dir / f"{series_name}_fit_layer_{last_n}.png",
+        fits_dir / f"layer_{last_n}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         x_axis_formatter,
         layer_id=last_n,
@@ -475,7 +493,7 @@ def plot_series_results(
         layers = layers_grid[mname]
         chosen = chosen_grid[mname]
 
-        outfile = out_dir / f"param_grid_{series_name}_{mname}.png"
+        outfile = params_dir / f"{series_name}_{mname}.png"
         title = MODEL_TITLE_DICT.get(mname, mname)
 
         _plot_param_grid(
@@ -495,12 +513,12 @@ def plot_series_results(
 
     _plot_r2(
         r2_dict,
-        out_dir / f"param_r2_{series_name}.png",
+        metrics_dir / f"r2_{series_name}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
     )
     _plot_aic(
         aic_dict,
-        out_dir / f"param_aic_{series_name}.png",
+        metrics_dir / f"aic_{series_name}.png",
         MODEL_TITLE_DICT.get(model_code, model_name),
         invert=True,
     )
@@ -514,10 +532,11 @@ def plot_time_series(
 ) -> None:
     """Plot Top-k and median activation series for every layer."""
 
-    out_dir.mkdir(parents=True, exist_ok=True)
+    series_dir = out_dir / SERIES_DIRNAME
+    series_dir.mkdir(parents=True, exist_ok=True)
     x_axis_formatter = _kfmt if k_ticks else _int_step
 
-    outfile = out_dir / "time_series_magnitudes.png"
+    outfile = series_dir / "magnitudes.png"
 
     # 18×14 in canvas, 8 pt tick labels
 

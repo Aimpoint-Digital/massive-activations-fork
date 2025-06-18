@@ -15,6 +15,7 @@ from evolution_utils import (
     _plot_ratio_time_series,
     _kfmt,
     _int_step,
+    SERIES_DIRNAME,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -47,7 +48,7 @@ def time_series(result_root: str, model_code: str, outdir: str = "plots/evolutio
     xfmt = _kfmt if "pythia" in model_code else _int_step
     _plot_ratio_time_series(
         series_map,
-        out_dir / "time_series_ratio.png",
+        out_dir / SERIES_DIRNAME / "ratio_grid.png",
         model_code.replace("_", " ").title(),
         xfmt,
     )
