@@ -1,40 +1,101 @@
-"""A thin CLI wrapper so you can run the analysis without touching main_llm."""
-import argparse, logging
+"""Command-line interface for activation evolution analysis."""
+import logging
 from pathlib import Path
 
+import fire
+
 from evolution_utils import (
-    load_stats_dir, view_data_by_layer, plot_all
+    load_stats_dir,
+    view_data_by_layer,
+    fit_all,
+    load_layer_fits,
+    PBLSeriesLoader,
+    plot_time_series,
+    plot_series_results,
+    _plot_ratio_time_series,
+    _kfmt,
+    _int_step,
+    SERIES_DIRNAME,
 )
 
 logging.basicConfig(level=logging.INFO)
 
-def main():
-    p = argparse.ArgumentParser(description="Activation‑evolution visualiser")
-    p.add_argument("--result_root", required=True,
-                   help="…/massive-activations-fork/results")
-    p.add_argument("--model_code", required=True,
-                   help="e.g. pythia_400m | pythia_1b | pythia_12b | …")
-    p.add_argument("--layer_size", type=int, default=36)
-    p.add_argument("--outdir", default="plots/evolution")
-    args = p.parse_args()
 
-    root = Path(args.result_root) / args.model_code
+def fit(result_root: str, model_code: str, outdir: str = "plots/evolution") -> None:
+    """Compute curve fits and store them under ``outdir``."""
+    root = Path(result_root) / model_code
+    stats = load_stats_dir(root / "stats")
+    pbl = view_data_by_layer(stats)
+    fit_all(pbl, Path(outdir) / model_code)
 
-    stats_dir = root / "stats"
-    stats  = load_stats_dir(stats_dir,)
-    pbl    = view_data_by_layer(stats)
 
-    plot_config = {
-        'k_ticks': True if 'pythia' in args.model_code else False
+def time_series(result_root: str, model_code: str, outdir: str = "plots/evolution") -> None:
+    """Plot Top-k/median magnitude and ratio series."""
+    root = Path(result_root) / model_code
+    stats = load_stats_dir(root / "stats")
+    pbl = view_data_by_layer(stats)
+
+    out_dir = Path(outdir) / model_code
+    plot_time_series(
+        pbl,
+        out_dir,
+        model_code.replace("_", " ").title(),
+        k_ticks=True if "pythia" in model_code else False,
+    )
+
+    loader = PBLSeriesLoader(pbl)
+    series_map = loader.ratio_top_series()
+    xfmt = _kfmt if "pythia" in model_code else _int_step
+    _plot_ratio_time_series(
+        series_map,
+        out_dir / SERIES_DIRNAME / "ratio_grid.png",
+        model_code.replace("_", " ").title(),
+        xfmt,
+    )
+
+
+def plot(
+    result_root: str,
+    model_code: str,
+    quantities=("ratio", "top1", "median"),
+    outdir: str = "plots/evolution",
+) -> None:
+    """Plot diagnostics for one or more fitted series."""
+    root = Path(result_root) / model_code
+    stats = load_stats_dir(root / "stats")
+    pbl = view_data_by_layer(stats)
+    ratio, top1, median = load_layer_fits(Path(outdir) / model_code)
+    loader = PBLSeriesLoader(pbl)
+
+    series_map = {
+        "ratio": loader.ratio_top1_median(),
+        "top1": loader.top1_series(),
+        "median": loader.median_series(),
     }
 
-    plot_all(
-        pbl,
-        model_code=args.model_code,
-        model_name=args.model_code.replace("_", " ").title(),
-        out_dir=Path(args.outdir) / args.model_code,
-        config = plot_config
-    )
+    if isinstance(quantities, str):
+        quantities = [q.strip() for q in quantities.split(",") if q.strip()]
+
+    results_map = {"ratio": ratio, "top1": top1, "median": median}
+    unknown = [q for q in quantities if q not in results_map]
+    if unknown:
+        raise ValueError(f"Unknown series {unknown}")
+
+    for q in quantities:
+        plot_series_results(
+            series_map[q],
+            results_map[q],
+            q,
+            model_code=model_code,
+            model_name=model_code.replace("_", " ").title(),
+            out_dir=Path(outdir) / model_code,
+            config={"k_ticks": True if "pythia" in model_code else False},
+        )
+
+
+def main():
+    fire.Fire({"fit": fit, "series": time_series, "plot": plot})
+
 
 if __name__ == "__main__":
     main()
