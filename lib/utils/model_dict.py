@@ -1,121 +1,174 @@
-import monkey_patch as mp
-
-CACHE_DIR_BASE = "/public/anyongqi/systematic-outliers/model_weights"
+CACHE_DIR_BASE = "./model_weights"
 
 MODEL_DICT_LLMs = {
     ### llama2 model
     "llama2_7b": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-7b-hf",
+        "model_id": "meta-llama/Llama-2-7b-hf",
+        "cache_dir": CACHE_DIR_BASE
     },
     "llama2_13b": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-13b-hf",
+        "model_id": "meta-llama/Llama-2-13b-hf",
+        "cache_dir": CACHE_DIR_BASE
     },
     "llama2_70b": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-70b-hf", 
-    },
-    
-    ### llama3 model
-    "llama3_8b": {
-        "model_id": f"{CACHE_DIR_BASE}/Meta-Llama-3-8B", 
+        "model_id": "meta-llama/Llama-2-70b-hf", 
+        "cache_dir": CACHE_DIR_BASE
     },
 
     ### llama2 chat model
     "llama2_7b_chat": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-7b-chat-hf",
+        "model_id": "meta-llama/Llama-2-7b-chat-hf",
+        "cache_dir": CACHE_DIR_BASE
     }, 
     "llama2_13b_chat": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-13b-chat-hf",
+        "model_id": "meta-llama/Llama-2-13b-chat-hf",
+        "cache_dir": CACHE_DIR_BASE
     }, 
     "llama2_70b_chat": {
-        "model_id": f"{CACHE_DIR_BASE}/Llama-2-70b-chat-hf",
+        "model_id": "meta-llama/Llama-2-70b-chat-hf",
+        "cache_dir": CACHE_DIR_BASE
     }, 
 
     ### mistral model 
     "mistral_7b": {
-        "model_id": f"{CACHE_DIR_BASE}/Mistral-7B-v0.1",
+        "model_id": "mistralai/Mistral-7B-v0.1",
+        "cache_dir": CACHE_DIR_BASE,
     },
     "mistral_moe": {
-        "model_id": f"{CACHE_DIR_BASE}/Mixtral-8x7B-v0.1",
+        "model_id": "mistralai/Mixtral-8x7B-v0.1",
+        "cache_dir": CACHE_DIR_BASE,
     },
     "mistral_7b_instruct":{
-        "model_id": f"{CACHE_DIR_BASE}/Mistral-7B-Instruct-v0.2",
+        "model_id": "mistralai/Mistral-7B-Instruct-v0.2",
+        "cache_dir": CACHE_DIR_BASE,
     },
     "mistral_moe_instruct": {
-        "model_id": f"{CACHE_DIR_BASE}/Mixtral-8x7B-Instruct-v0.1",
+        "model_id": "mistralai/Mixtral-8x7B-Instruct-v0.1",
+        "cache_dir": CACHE_DIR_BASE,
     }, 
 
     ### phi-2
-    "phi2": {
-        "model_id": f"{CACHE_DIR_BASE}/phi-2",
+    "phi-2": {
+        "model_id": "microsoft/phi-2",
+        "cache_dir": CACHE_DIR_BASE,
     },
 
     ### falcon model
     "falcon_7b": {
-        "model_id": f"{CACHE_DIR_BASE}/falcon-7b",
+        "model_id": "tiiuae/falcon-7b",
+        "cache_dir": CACHE_DIR_BASE,
     },
     "falcon_40b": {
-        "model_id": f"{CACHE_DIR_BASE}/falcon-40b",
+        "model_id": "tiiuae/falcon-40b",
+        "cache_dir": CACHE_DIR_BASE,
     },
 
     ### mpt model 
     "mpt_7b": {
-        "model_id": f"{CACHE_DIR_BASE}/mpt-7b",
+        "model_id": "mosaicml/mpt-7b",
+        "cache_dir": CACHE_DIR_BASE,
     },
     "mpt_30b": {
-        "model_id": f"{CACHE_DIR_BASE}/mpt-30b",
+        "model_id": "mosaicml/mpt-30b",
+        "cache_dir": CACHE_DIR_BASE,
     },
 
     ### opt model 
     "opt_125m": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-125m", 
+        "model_id": "facebook/opt-125m", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_350m": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-350m", 
+        "model_id": "facebook/opt-350m", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_1.3b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-1.3b", 
+        "model_id": "facebook/opt-1.3b", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_2.7b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-2.7b", 
+        "model_id": "facebook/opt-2.7b", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_7b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-6.7b", 
+        "model_id": "facebook/opt-6.7b", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_13b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-13b", 
+        "model_id": "facebook/opt-13b", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_30b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-30b", 
+        "model_id": "facebook/opt-30b", 
+        "cache_dir": CACHE_DIR_BASE,
     },
     "opt_66b": {
-        "model_id": f"{CACHE_DIR_BASE}/opt-66b",
+        "model_id": "facebook/opt-66b",
+        "cache_dir": CACHE_DIR_BASE,
     },
 
     ### gpt2 model 
     "gpt2": {
-        "model_id": f"{CACHE_DIR_BASE}/gpt2",
+        "model_id": "gpt2",
+        "cache_dir": CACHE_DIR_BASE
     },
     "gpt2_medium": {
-        "model_id": f"{CACHE_DIR_BASE}/gpt2-medium",
+        "model_id": "gpt2-medium",
+        "cache_dir": CACHE_DIR_BASE
     },
     "gpt2_large": {
-        "model_id": f"{CACHE_DIR_BASE}/gpt2-large",
+        "model_id": "gpt2-large",
+        "cache_dir": CACHE_DIR_BASE
     },
     "gpt2_xl": {
-        "model_id": f"{CACHE_DIR_BASE}/gpt2-xl",
+        "model_id": "gpt2-xl",
+        "cache_dir": CACHE_DIR_BASE
     },
+
+    ### Pythia series
+    "pythia_14m": {
+        "model_id": "EleutherAI/pythia-14m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_70m": {
+        "model_id": "EleutherAI/pythia-70m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_160m": {
+        "model_id": "EleutherAI/pythia-160m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_400m": {
+        "model_id": "EleutherAI/pythia-400m",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_1b": {
+        "model_id": "EleutherAI/pythia-1b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_1.4b": {
+        "model_id": "EleutherAI/pythia-1.4b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_2.8b": {
+        "model_id": "EleutherAI/pythia-2.8b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_6.9b": {
+        "model_id": "EleutherAI/pythia-6.9b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+    "pythia_12b": {
+        "model_id": "EleutherAI/pythia-12b",
+        "cache_dir": CACHE_DIR_BASE,
+    },
+
+   ### Amber models
+   "amber": {
+       "model_id": "LLM360/Amber",
+        "cache_dir": CACHE_DIR_BASE,
+   } 
 }
-
-
-MODEL_TITLE_DICT={"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mistral-7B", "llama3_8b": "LLaMA-3-8B",
-        "llama2_13b_chat": "LLaMA-2-13B-chat", "llama2_70b_chat": "LLaMA-2-70B-chat",
-        "llama2_7b_chat": "LLaMA-2-7B-chat", "llama2_13b": "LLaMA-2-13B", "llama2_70b": "LLaMA-2-70B", 
-        "mistral_moe":"Mixtral-8x7B", "falcon_7b": "Falcon-7B", "falcon_40b": "Falcon-40B", "phi2": "Phi-2",
-        "opt_7b":"OPT-7B", "opt_13b": "OPT-13B", "opt_30b": "OPT-30B", "opt_66b": "OPT-66B",
-        "mpt_7b": "MPT-7B", "mpt_30b": "MPT-30B", "pythia_7b": "Pythia-7B", "pythia_12b": "Pythia-12B",
-        "gpt2": "GPT-2", "gpt2_large": "GPT-2-Large", "gpt2_xl": "GPT-2-XL", "gpt2_medium": "GPT-2-Medium",
-        "mistral_moe_instruct": "Mixtral-8x7B-Instruct", "mistral_7b_instruct": "Mistral-7B-Instruct"}
-
 
 MODEL_LAYER_ENABLE_DICT = {
     "llama2_7b": mp.enable_llama_custom_decoderlayer,

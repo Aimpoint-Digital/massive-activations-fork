@@ -5,7 +5,7 @@ import timm
 import torch.mps
 from transformers import AutoTokenizer, AutoModelForCausalLM
 
-from .model_dict import MODEL_DICT_LLMs
+from ..utils.model_dict import MODEL_DICT_LLMs
 
 
 def load_llm(args):
@@ -51,10 +51,6 @@ def load_llm(args):
     elif "30b" in args.model or "65b" in args.model or "70b" in args.model or "40b" in args.model: # for 30b and 65b we use device_map to load onto multiple A6000 GPUs, thus the processing here.
         device = torch.device("cuda:"+str(model.hf_device_map["lm_head"]))
 
-    if "llama2_13b" == args.model:
-        # device = torch.device("cuda:"+str(model.hf_device_map["lm_head"]))
-        device = torch.device("cuda:1")
-
     seq_len=4096
     if "llama" in args.model or "mistral" in args.model or "amber" in args.model:
         layers = model.model.layers
@@ -78,7 +74,7 @@ def load_llm(args):
         layers = model.gpt_neox.layers 
         hidden_size = model.gpt_neox.config.hidden_size 
         seq_len = 2048
-    elif "phi-2" in args.model: 
+    elif "phi2" in args.model: 
         layers = model.model.layers 
         hidden_size = model.config.hidden_size 
 
