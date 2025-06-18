@@ -1,120 +1,131 @@
-# Massive Activations in Large Language Models
+# Systematic Outliers in Large Language Models
 
 Official PyTorch implementation of our paper:
 
-**Massive Activations in Large Language Models** </br>
-[Mingjie Sun](https://eric-mingjie.github.io/), [Xinlei Chen](https://xinleic.xyz/), [J. Zico Kolter](https://zicokolter.com/), [Zhuang Liu](https://liuzhuang13.github.io/) <br>
-Carnegie Mellon University, Meta AI Research and Bosch Center for AI  <br>
-[Paper](https://arxiv.org/abs/2402.17762) - [Project page](https://eric-mingjie.github.io/massive-activations/index.html)
+ **[Systematic Outliers in Large Language Models]** [[arXiv]](https://arxiv.org/abs/2502.06415) | [[OpenReview]](https://openreview.net/forum?id=rLX7Vyyzus)   
+ *Yongqi An, Xu Zhao, Tao Yu, Ming Tang, Jinqiao Wang*   
+ *Institute of Automation, Chinese Academy of Sciences*  
 
-Most of the experiments in this paper were done on one A6000 GPU.
+This paper systematically analyzes outliers in large language models, revealing they function as implicit context-aware scaling factors within the attention mechanism, and propose a method to eliminate them to enhance model performance and efficiency.
 
----
+## Core Conclusion
+- Systematic outliers consistently emerge in LLMs across various components and architectures.
 <p align="center">
-<img src="assets/main_teaser.png" width=100% height=100% 
+<img src="assets/exist_llama2_7b.png" width=100% height=100% 
+class="center">
+</p>
+<p align="center">
+<img src="assets/exist_llama3.png" width=100% height=100% 
+class="center">
+</p>
+<p align="center">
+<img src="assets/exist_mistral.png" width=100% height=100% 
+class="center">
+</p>
+<p align="center">
+<img src="assets/exist_llama2_chat.png" width=100% height=100% 
 class="center">
 </p>
 
-This paper studies the existence of *massive activations* in Large Language Models (LLMs). These activations have significantly larger magnitudes than other activations while on the other hand are extremely few in quantity.
+- Outliers in weights, activations, and attention are not isolated phenomena; they exhibit strong correlations across feature and sequence dimensions as well as between layers.
+</p>
+<p align="center">
+<img src="assets/pos_act_out.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/pos_act_down.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/pos_weight.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/pos_attn.png" width=100% height=100% 
+class="center">
+</p>
 
-## This repository
+- Weight outliers lead to activation outliers, which in turn affect attention outliers. This influence extends to non-outlier tokens.
+</p>
+<p align="center">
+<img src="assets/life_emergence.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/life_spread.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/life_disappearance.png" width=100% height=100% 
+class="center">
+</p>
 
-### Setup 
+- **Systematic Outliers as Context-Aware Scaling Factors in Attention Mechanisms.** Softmax Attention is the root cause of systematic outliers.
+</p>
+<p align="center">
+<img src="assets/tab_variants.png" width=100% height=100% 
+class="center">
+</p>
+</p>
+<p align="center">
+<img src="assets/visual_variants.png" width=100% height=100% 
+class="center">
+</p>
+
+## Setup 
 Installation instructions can be found in [INSTALL.md](INSTALL.md).
 
-### Outline
+## Outline
 The contents of this repository are as follows:
 
 * [lib](lib) contains the util function for loading models, plotting figures and evaluation.
 * [monkey_patch](monkey_patch) contains the code for monkey patching LLMs with custom forward function, with a goal of collecting internal activation and attention statistics.
-* [gpt-2](gpt-2) contains the code for training GPT-2 with explicit attention biases.
-* [main_llm.py](main_llm.py) contains the code for reproducing our experiments on LLMs.
-* [main_vit.py](main_vit.py) contains the code for reproducing our experiments on ViTs.
+* [gpt-2](gpt-2) contains the code for Training GPT-2 to validate systematic outliers hypotheses.
 
-### Large Language Models (LLMs)
+### Experiment Reproduction
+The repository includes several Python scripts for different analyses related to systematic outliers:
 
-* We provide an example command to visualize a hidden state feature on the residual stream:
-```sh
-CUDA_VISIBLE_DEVICES=0 python main_llm.py --model llama2_7b \
-    --exp1 --layer_id 2 \
-    --savedir results/llm/3d_feat_vis/
-```
-Running this command will visualize the output feature of layer 2 in LLaMA-2-7B, on the input prompt "*Summer is warm. Winter is cold.\n*". The resulting visualizations are saved in `results/llm/3d_feat_vis/`.
+#### Existence Visualization (`existence_*` scripts)
+These scripts are used to visualize the existence of outliers in different components of the model (Figure 1 and Figure 13~22 in paper):
+* `existence_activation_outliers_down.py`: Visualizes the existence of activation outliers in the inputs of the down-projection.
+* `existence_activation_outliers_layer.py`: Analyzes and visualizes activation outliers in the outputs of the layer.
+* `existence_attention_outliers.py`: Visualizes the presence of outliers within the attention scores across different attention heads and layers.
+* `existence_weight_outliers.py`: Visualizes the existence of outliers in the weight matrices of the model.
 
-For some LLMs, e.g., LLaMA2-7B, you need to set the argument `--access-token` in order to access the weights.
+#### Positional Analysis (`pos_*` scripts)
+These scripts are used to visualize the specific positions where outliers occur (Figure 3~6 in paper):
+* `pos_activation_outliers_down.py`: Visualizes the specific positions of activation outliers in the inputs of the down-projection.
+* `pos_activation_outliers_layer_more.py`: Visualizes the specific positions of activation outliers in the outputs of the layer
+* `pos_attention_outliers.py`: Visualizes the specific positions of attention score outliers within the attention mechanism.
+* `pos_weight_outliers.py`: Identifies the specific positions of outliers in the weight matrices.
 
-* We provide an example command to visualize the layerwise top 3 largest activation magnitudes:
-```sh
-CUDA_VISIBLE_DEVICES=0 python main_llm.py --model llama2_7b \
-    --exp2 \
-    --savedir results/llm/layerwise/
-```
-Running this command will visualize the per layer top activation magnitudes. The resulting visualizations are saved in `results/llm/layerwise`.
+#### Lifecycle Analysis (`lifecycle_*` scripts)
+These scripts are used to analyze the lifecycle of outliers, from their formation to disappearance (Figure 7~9 in paper):
+* `lifecycle_emergence.py`: Analyzes the emergence of activation outliers from weight outliers.
+* `lifecycle_spread.py`: Visualizes the spread of attention outliers from activation outliers.
+* `lifecycle_disappearance.py`: Analyzes the disappearance of outliers in the final layers.
 
-* We provide an example command to run the intervention analysis:
-```sh
-CUDA_VISIBLE_DEVICES=0 python main_llm.py --model llama2_7b \
-    --exp3 \
-    --reset_type set_zero \
-    --layer_id 2 \
-    --savedir results/llm/intervention_analysis/
-```
-Here the argument `--reset_type` can be either `set_zero` or `set_mean`. This command will zero the massive activations in the output feature of layer 2 in LLaMA-2-7B. The evaluation results are saved in `results/llm/intervention_analysis`.
+#### Hypothesis Verification (`gpt-2/*`)
+You can see the [README.md](gpt-2/README.md) in gpt-2. You can train and analysis the gpt-2 to validate the role of systematic outliers in LLMs. (Figure 10, 11, 23)
 
-* We provide an example command for attention visualization:
-```sh 
-CUDA_VISIBLE_DEVICES=0 python main_llm.py --model llama2_7b \
-    --exp4 \
-    --layer_id 3 \
-    --savedir results/llm/attn_vis/
-```
-Running this command will visualize the attention logits (average over attention heads) in layer 3 of LLaMA-2-7B. The visualizations are saved in `results/llm/attn_vis/`.
-
-### Vision Transformers (ViTs)
-
-* We provide an example command for visualizing the activation magnitudes of the output feature of an intermediate layer:
-```sh
-CUDA_VISIBLE_DEVICES=0 python main_vit.py --model_family dinov2_reg --model_size giant \
-    --exp1 \
-    --layer_id 40 \
-    --savedir results/vit/3d_feat_vis/
-``` 
-
-* We provide an example command for visualizing the layer-wise largest activation magnitudes:
-```sh
-CUDA_VISIBLE_DEVICES=0 python main_vit.py --model_family dinov2_reg --model_size giant \
-    --exp2 \
-    --savedir results/vit/layerwise/
-```
-
-* For reproducing the results of `Fix-Reg-Mean` on [DINOv2-reg](https://arxiv.org/abs/2309.16588), run the following commands:
-```sh
-for model_size in small base large giant 
-do 
-CUDA_VISIBLE_DEVICES=0 python main_vit.py \
-    --model_family dinov2_reg --model_size ${model_size} --exp3 \
-    --reg_feat_mean assets/reg_feat_mean \
-    --imagenet_dir [Path to ImageNet validation set] \
-    --savedir results/vit/exp4/dinov2_reg_${model_size}
-done
-```
-The argument `--reg_feat_mean` corresponds to the directory containing the mean of the register features at all layers collected over 10k ImageNet training images with data augmentations.
-
-Results
-| DINOv2-reg       |   ViT-S  |   ViT-B  |  ViT-L | ViT-G |
-|------------------|----------|----------|--------|-------|
-| Original         |   81.9   |   84.8   |  86.3  |  87.0 |
-| `Fix-Reg-Mean`   |   81.7   |   85.0   |  86.2  |  87.0 |
+## Acknowledgement
+This repository is build upon the [massive-activations](https://github.com/locuslab/massive-activations) repository.
 
 ## License
 This project is released under the MIT license. Please see the [LICENSE](LICENSE) file for more information.
 
 ## Reference 
 ```bibtex
-@article{sun2024massive,
-  title={Massive Activations in Large Language Models}, 
-  author={Sun, Mingjie and Chen, Xinlei and Kolter, J. Zico and Liu, Zhuang},
-  year={2024},
-  journal={arXiv preprint arXiv:2402.17762}
+@article{an2025systematic,
+      title={Systematic Outliers in Large Language Models}, 
+      author={Yongqi An and Xu Zhao and Tao Yu and Ming Tang and Jinqiao Wang},
+      year={2025},
+      journal={arXiv preprint arXiv:2502.06415}
 }
 ```

@@ -78,8 +78,8 @@ class CausalSelfAttention(nn.Module):
 
         k = torch.cat((k_bias, k), dim=2)
         v = torch.cat((v_bias, v), dim=2)
+    
         ###########################################################
-
         # causal self-attention; Self-attend: (B, nh, T, hs) x (B, nh, hs, T) -> (B, nh, T, T)
         if self.flash:
             # efficient attention using Flash Attention CUDA kernels

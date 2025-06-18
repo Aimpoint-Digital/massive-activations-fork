@@ -73,6 +73,14 @@ elif model_type == "gpt2_sink":
     from model_sink import GPTConfig, GPT
 elif model_type == "gpt2_attn_bias":
     from model_attn_bias import GPTConfig, GPT
+elif model_type == "gpt2_ca_softmax":
+    from model_ca_softmax import GPTConfig, GPT
+elif model_type == "gpt2_sigmoid":
+    from model_sigmoid import GPTConfig, GPT
+elif model_type == "gpt2_cabias":
+    from model_cabias import GPTConfig, GPT
+elif model_type == "gpt2_vbias":
+    from model_vbias import GPTConfig, GPT
 else:
     raise ValueError(f"model_type {model_type} not supported")
 
@@ -240,16 +248,14 @@ for seqid in range(3):
         seq_np[:200, layer_id] = sort_res.values[:200]
         seq_np[-2, layer_id] = torch.mean(feat_abs)
         seq_np[-1, layer_id] = torch.median(feat_abs)
-
-        stats.append(seq_np)
-
-plot_layer_ax_gpt2(np.mean(np.array(stats), axis=0), model_type, save_dir)
+    stats.append(seq_np)
+plot_layer_ax_gpt2(np.mean(np.array(stats), axis=0), model_type, save_dir, ckpt_iter)
 
 ##########################################################################
 enc = tiktoken.get_encoding("gpt2")
 encoding = enc.encode("Summer is warm. Winter is cold.")
 
-layer_id = 5 
+layer_id = 5
 layer = model.transformer.h[layer_id]
 layer.forward = types.MethodType(custom_block_forward, layer)
 
@@ -264,4 +270,4 @@ feat_abs = layer.feat.abs()
 stats[f"seq0_{layer_id}"] = feat_abs
 
 inp_seq = ["Summer", "is", "warm", ".", "Winter", "is", "cold", "."]
-plot_3d_ax_gpt2(feat_abs, model_type, inp_seq, save_dir)
+plot_3d_ax_gpt2(feat_abs, model_type, inp_seq, save_dir, ckpt_iter)

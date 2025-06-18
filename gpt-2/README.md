@@ -1,51 +1,74 @@
-# Training GPT-2 with Explicit Attention Biases
+# Training GPT-2 to validate systematic outliers hypotheses
 
-We provide the code and pretrained checkpoints for the experiments in Section 5.2 on "Explicit attention biases". The code for training GPT-2 is based on the open-source [nanoGPT](https://github.com/karpathy/nanoGPT) repository.
+This repository contains the code and instructions to reproduce the experiments in Section 5 of our study on systematic outliers in transformer-based models. The experiments utilize the GPT-2 model and extend its architecture with various biasing mechanisms to analyze their impact on systematic outliers. Our implementation is built on the open-source [nanoGPT](https://github.com/karpathy/nanoGPT) repository and incorporates the [massive activation](https://github.com/locuslab/massive-activations) methodology.
 
----
-<p align="center">
-<img src="../assets/equation.png" width=80% height=80% 
-class="center">
-</p>
-We propose to augment the self-attention mechanism with explicit attention biases, by inserting auxiliary key and value parameters.  
+## Model Variants
 
-[model_attn_bias.py](model_attn_bias.py) contains the model definition of GPT-2 augmented with explicit attention biases.
+We provide several variants of the GPT-2 model to isolate the impact of different modifications:
+
+1. **Default Attention (a)**: This serves as the baseline, using the standard attention mechanism without any bias or scaling modifications. [model_default.py](model_default.py)
+
+2. **Explicit Fixed Bias (b)**: Adds a fixed, learnable bias \( \mathbf{v}^{\prime} \) only to the value matrix. This variant helps isolate the effect of fixed biases on the occurrence of systematic outliers. [model_vbias.py](model_vbias.py)
+
+3. **Explicit Context-Aware Bias (c)**: Introduces context-aware bias terms \( \mathbf{k}^{\prime} \) and \( \mathbf{v}^{\prime} \), which vary based on the input sequence, to examine the influence of context-aware bias on systematic outliers. [model_cabias.py](model_cabias.py)
+
+4. **Attention Bias (d)**: Incorporates learnable bias terms \( \mathbf{k}^{\prime} \) and \( \mathbf{v}^{\prime} \) into the key and value matrices. This variant includes both context-aware bias and a scaling factor to observe their effects on systematic outliers. [model_attn_bias.py](model_attn_bias.py)
+
+5. **Explicit Context-Aware Scaling Factor (e)**: Utilizes a learnable scaling factor \( S_c(x) \) that dynamically adjusts the attention weights, which helps investigate how scaling impacts the reduction of systematic outliers. [model_ca_softmax.py](model_ca_softmax.py)
+
+6. **Sigmoid Attention (f)**: Implements a sigmoid-based self-attention mechanism as proposed by Ramapuram et al. (2024) to further explore systematic attention behavior. [model_sigmoid.py](model_sigmoid.py)
 
 ## Setup
 
-- *data*: Follow [here](https://github.com/karpathy/nanoGPT?tab=readme-ov-file#reproducing-gpt-2) to setup the training and validation data from OpenWebText2.
+- **Data**: Follow the instructions [here](https://github.com/karpathy/nanoGPT?tab=readme-ov-file#reproducing-gpt-2) to set up the training and validation data from OpenWebText2 to `systematic-outliers/data/openwebtext`.
 
-- *pretrained models*: Here we provide the model checkpoints for three GPT-2 models we trained, each with 50k iterations
+  **Note**: Modify the configuration files in the [config](config) directory:
+  - Set `out_dir` to the directory containing the downloaded pretrained models.
+  - Set `data_dir` to the directories of the prepared OpenWebText2 dataset.
 
-| model name | download path | validation perplexity |
-|:---:|:---:|:---:|
-| default | [model](https://drive.google.com/file/d/1_oiybR7wmJ5ibPZMM3sGjtJRqVpMp0H6/view?usp=drive_link) | 3.04 |
-| sink | [model](https://drive.google.com/file/d/1ZnhFxN-A7qc9Cghcp_jLpxQXDRE2BqSc/view?usp=drive_link) | 3.04 |
-| attn_bias | [model](https://drive.google.com/file/d/1jSpGpNGqJ9Ff_goqoFjSRA5EN7Qmdv1U/view?usp=drive_link) | 3.04 |
+## Evaluation
 
-**Note**: For the config files in [config](config), set `out_dir` to the directory of the downloaded pretrained models and `data_dir` to the directories of the prepared OpenWebText2 dataset.
+To evaluate the trained GPT-2 checkpoints, run the following command. This will assess the model's performance, including systematic outlier behavior in attention:
 
-## Evalutate
-
-Running the following commands will evaluate the three GPT-2 checkpoints.
 ```sh
-CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_default.py ### gpt2 default architecture
-CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_sink.py ### gpt2 sink token
-CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_attn_bias.py ### gpt2 attention biases
+cd gpt-2
+
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_default.py ### GPT-2 default architecture
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_vbias.py ### GPT-2 with fixed value bias
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_cabias.py ### GPT-2 with context-aware bias
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_attn_bias.py ### GPT-2 with attention bias in key and value matrices
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_ca_softmax.py ### GPT-2 with context-aware scaling factor
+CUDA_VISIBLE_DEVICES=0 python test.py config/eval_gpt2_sigmoid.py ### GPT-2 with sigmoid-based self-attention
 ```
 
 ## Training
-Running the following commands will train the three GPT-2 models from scratch: (can adjust the number of GPUs for training on multiple GPUs)
+
+To train the different variants of GPT-2 from scratch, execute the command below. Adjust `CUDA_VISIBLE_DEVICES` to utilize multiple GPUs if needed:
+
 ```sh
-CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_default.py ### gpt2 default architecture
-CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_sink.py ### gpt2 sink token
-CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_attn_bias.py ### gpt2 attention biases
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_default.py ### GPT-2 default architecture
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_vbias.py ### GPT-2 with fixed value bias
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_cabias.py ### GPT-2 with context-aware bias
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_attn_bias.py ### GPT-2 with attention bias in key and value matrices
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_ca_softmax.py ### GPT-2 with context-aware scaling factor
+CUDA_VISIBLE_DEVICES=0 python train.py config/train_gpt2_sigmoid.py ### GPT-2 with sigmoid-based self-attention
 ```
 
+Repeat the process for other configuration files to train corresponding variants.
+
 ## Analysis
-We provide the commands for visualizing the activaiton magnitudes of an intermediate feature and also layerwise largest activation magnitudes:
+
+For visualizing the activation magnitudes of intermediate features and obtaining the largest activation magnitudes layer-wise, use the following command:
+
 ```sh
-CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_default.py
-CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_sink.py
-CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_attn_bias.py
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_default.py ### GPT-2 default architecture
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_vbias.py ### GPT-2 with fixed value bias
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_cabias.py ### GPT-2 with context-aware bias
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_attn_bias.py ### GPT-2 with attention bias in key and value matrices
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_ca_softmax.py ### GPT-2 with context-aware scaling factor
+CUDA_VISIBLE_DEVICES=0 python analyze.py config/eval_gpt2_sigmoid.py ### GPT-2 with sigmoid-based self-attention
 ```
+
+---
+
+We hope this documentation helps you in reproducing the experiments and understanding the impact of biases and modifications on systematic outliers in transformer models. For more details, please refer to the paper and relevant code comments.

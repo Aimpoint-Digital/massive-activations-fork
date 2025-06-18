@@ -72,20 +72,32 @@ def enable_mistral_custom_decoderlayer(layer, layer_id):
         mistral_custom_decoderlayer_forward, layer
     )
 
+
+def mistral_custom_mlp_forward(self, x):
+    inp_down = self.act_fn(self.gate_proj(x)) * self.up_proj(x)
+    self.feat = inp_down.clone().detach().cpu().double()
+    down_proj = self.down_proj(inp_down)
+    return down_proj
+    
+
+def enable_mistral_custom_mlp(layer, layer_id):
+    modified_module = layer.mlp
+    modified_module.layer_id = layer_id 
+    modified_module.forward = types.MethodType(mistral_custom_mlp_forward, modified_module)
+
+    return modified_module
+
+
 def mistral_custom_attention_forward(
         self,
-        hidden_states,
-        attention_mask = None,
-        position_ids = None,
+        hidden_states: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+        position_ids: Optional[torch.LongTensor] = None,
         past_key_value = None,
         output_attentions: bool = False,
         use_cache: bool = False,
-        **kwargs,
+        cache_position: Optional[torch.LongTensor] = None,
     ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Optional[Tuple[torch.Tensor]]]:
-        if "padding_mask" in kwargs:
-            warnings.warn(
-                "Passing `padding_mask` is deprecated and will be removed in v4.37. Please make sure use `attention_mask` instead.`"
-            )
         bsz, q_len, _ = hidden_states.size()
 
         query_states = self.q_proj(hidden_states)
@@ -103,51 +115,33 @@ def mistral_custom_attention_forward(
         self.value_states = value_states.detach().cpu().clone()
         # ###################################################
 
-        kv_seq_len = key_states.shape[-2]
-        if past_key_value is not None:
-            if self.layer_idx is None:
-                raise ValueError(
-                    f"The cache structure has changed since version v4.36. If you are using {self.__class__.__name__} "
-                    "for auto-regressive decoding with k/v caching, please make sure to initialize the attention class "
-                    "with a layer index."
-                )
-            kv_seq_len += past_key_value.get_usable_length(kv_seq_len, self.layer_idx)
-        cos, sin = self.rotary_emb(value_states, seq_len=kv_seq_len)
-        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin, position_ids)
+        cos, sin = self.rotary_emb(value_states, position_ids)
+        query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin)
 
         if past_key_value is not None:
-            cache_kwargs = {"sin": sin, "cos": cos}  # Specific to RoPE models
+            # sin and cos are specific to RoPE models; cache_position needed for the static cache
+            cache_kwargs = {"sin": sin, "cos": cos, "cache_position": cache_position}
             key_states, value_states = past_key_value.update(key_states, value_states, self.layer_idx, cache_kwargs)
 
-        # repeat k/v heads if n_kv_heads < n_heads
         key_states = repeat_kv(key_states, self.num_key_value_groups)
         value_states = repeat_kv(value_states, self.num_key_value_groups)
 
         attn_weights = torch.matmul(query_states, key_states.transpose(2, 3)) / math.sqrt(self.head_dim)
 
-        if attn_weights.size() != (bsz, self.num_heads, q_len, kv_seq_len):
-            raise ValueError(
-                f"Attention weights should be of size {(bsz, self.num_heads, q_len, kv_seq_len)}, but is"
-                f" {attn_weights.size()}"
-            )
-
-        if attention_mask is not None:
-            if attention_mask.size() != (bsz, 1, q_len, kv_seq_len):
-                raise ValueError(
-                    f"Attention mask should be of size {(bsz, 1, q_len, kv_seq_len)}, but is {attention_mask.size()}"
-                )
-
-            attn_weights = attn_weights + attention_mask
+        causal_mask = torch.tril(torch.ones((q_len, q_len), device=hidden_states.device)).unsqueeze(0).unsqueeze(0)
+        causal_mask = causal_mask.masked_fill(causal_mask == 0, float('-inf')).masked_fill(causal_mask == 1, float(0.0))
+        causal_mask = causal_mask.expand(bsz, 1, q_len, q_len)
+        attn_weights = attn_weights + causal_mask
 
         # ###################################################
-        self.attn_logits = attn_weights
+        self.attn_logits = attn_weights.detach().cpu().clone()
         # ###################################################
 
         # upcast attention to fp32
         attn_weights = nn.functional.softmax(attn_weights, dim=-1, dtype=torch.float32).to(query_states.dtype)
 
         # ###################################################
-        self.attn_probs = attn_weights
+        self.attn_probs = attn_weights.detach().cpu().clone()
         # ###################################################
 
         attn_weights = nn.functional.dropout(attn_weights, p=self.attention_dropout, training=self.training)

@@ -70,6 +70,14 @@ elif model_type == "gpt2_sink":
     from model_sink import GPTConfig, GPT
 elif model_type == "gpt2_attn_bias":
     from model_attn_bias import GPTConfig, GPT
+elif model_type == "gpt2_ca_softmax":
+    from model_ca_softmax import GPTConfig, GPT
+elif model_type == "gpt2_sigmoid":
+    from model_sigmoid import GPTConfig, GPT
+elif model_type == "gpt2_cabias":
+    from model_cabias import GPTConfig, GPT
+elif model_type == "gpt2_vbias":
+    from model_vbias import GPTConfig, GPT
 else:
     raise ValueError(f"model_type {model_type} not supported")
 

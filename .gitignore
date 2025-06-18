@@ -1,7 +1,16 @@
-model_weights/
+model_weights/*
+figures/*
+gpt-2/wandb/*
+gpt-2/results/*
+data/*
 .env
 
-
+*.pth
+*.pyc
+src/ControlNet
+src/ControlNet/*
+src/ebsynth
+src/ebsynth/*
 
 __pycache__/
 .DS_Store
