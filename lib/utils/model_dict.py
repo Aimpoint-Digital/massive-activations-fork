@@ -1,3 +1,5 @@
+import monkey_patch as mp
+
 CACHE_DIR_BASE = "./model_weights"
 
 MODEL_DICT_LLMs = {
