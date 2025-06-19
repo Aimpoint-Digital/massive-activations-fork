@@ -34,6 +34,12 @@ if __name__ == "__main__":
     parser.add_argument("--exp5", action="store_true", help="extract activation tensors for evolution analysis")
     parser.add_argument("--exp6", action="store_true",
                     help="offline evolution-analysis (no new forward passes)")
+    parser.add_argument(
+        "--outlier",
+        type=str,
+        choices=["act_down", "act_layer", "attn", "weight"],
+        help="run outlier visualization",
+    )
     parser.add_argument("--layer_id", type=int, default=1)
     parser.add_argument("--reset_type", type=str, default="set_mean")
     parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
@@ -229,6 +235,106 @@ if __name__ == "__main__":
 
         
         lib.plot_attn(attn_logit, args.model, layer_id, args.savedir, revision=args.revision)
+
+
+    elif args.outlier:
+        start = time.time()
+        model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
+        print("===============================================================")
+        print(f"Took {time.time() - start} seconds to load model")
+        print("  Using device: ", device)
+
+        if args.outlier == "act_layer":
+            from lib.utils.model_dict import MODEL_LAYER_ENABLE_DICT, ACTIVATION_OUTPUT_DICT
+
+            config = ACTIVATION_OUTPUT_DICT.get(args.model, ACTIVATION_OUTPUT_DICT["llama2_7b"]) 
+            enable_layer_func = lib.get_enable_function(MODEL_LAYER_ENABLE_DICT, args.model)
+            layer_id = config["layer_id"]
+            enable_layer_func(layers[layer_id], layer_id)
+
+            stats = {}
+            seq = "Summer is warm. Winter is cold.\n"
+            valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+            with torch.no_grad():
+                model(valenc)
+            stats["seq"] = [tokenizer.decode(valenc[0,i].item()) for i in range(valenc.shape[1])]
+            stats[f"{layer_id}"] = layers[layer_id].feat.abs()
+            lib.plot_3d_feat_outlier(stats, layer_id, args.model, config, savedir=args.savedir, suffix="out")
+
+        elif args.outlier == "act_down":
+            from lib.utils.model_dict import MODEL_DOWN_ENABLE_DICT, DOWN_INPUT_DICT
+
+            config = DOWN_INPUT_DICT.get(args.model, DOWN_INPUT_DICT["llama2_7b"])
+            enable_layer_func = lib.get_enable_function(MODEL_DOWN_ENABLE_DICT, args.model)
+
+            if "layer_params" in config:
+                layer_params = config["layer_params"]
+            else:
+                layer_params = {config["layer_id"]: config}
+
+            seq = "Summer is warm. Winter is cold.\n"
+            valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+
+            for layer_id, params in layer_params.items():
+                enable_layer_func(layers[layer_id], layer_id)
+                with torch.no_grad():
+                    model(valenc)
+                stats = {"seq": [tokenizer.decode(valenc[0,i].item()) for i in range(valenc.shape[1])]}
+                if args.model in ["llama2_7b", "llama2_7b_chat", "llama2_13b", "llama2_13b_chat", "llama3_8b", "mistral_7b", "falcon_7b", "mistral_7b_instruct"]:
+                    feat_abs = layers[layer_id].mlp.feat.abs()
+                elif args.model in ["opt_7b"]:
+                    feat_abs = layers[layer_id].feat.unsqueeze(0).abs()
+                elif args.model in ["mpt_7b"]:
+                    feat_abs = layers[layer_id].ffn.feat.abs()
+                else:
+                    feat_abs = layers[layer_id].mlp.feat.abs()
+                stats[f"{layer_id}"] = feat_abs
+                lib.plot_3d_feat_outlier(stats, layer_id, args.model, config=params, savedir=args.savedir, suffix="down")
+
+        elif args.outlier == "attn":
+            from lib.utils.model_dict import MODEL_ATTN_ENABLE_DICT, ATTN_SCORE_DICT
+
+            config = ATTN_SCORE_DICT.get(args.model, ATTN_SCORE_DICT["llama2_7b"])
+            enable_layer_func = lib.get_enable_function(MODEL_ATTN_ENABLE_DICT, args.model)
+            layer_id = config["layer_id"]
+            enable_layer_func(layers[layer_id], layer_id)
+
+            seq = "Summer is warm. Winter is cold.\n"
+            valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+            with torch.no_grad():
+                model(valenc)
+
+            if args.model == "opt_7b":
+                attn_logit = layers[layer_id].self_attn.attn_probs.unsqueeze(0).mean(axis=1)
+            elif args.model == "mpt_7b":
+                attn_logit = layers[layer_id].attn.attn_probs.mean(axis=1)
+            elif args.model == "falcon_7b":
+                attn_logit = layers[layer_id].self_attention.attn_probs.mean(axis=1)
+            else:
+                attn_logit = layers[layer_id].self_attn.attn_probs.mean(axis=1)
+            stats = {"seq": [tokenizer.decode(valenc[0,i].item()) for i in range(valenc.shape[1])], f"{layer_id}": attn_logit}
+            lib.plot_attn_outlier(stats, layer_id, args.model, config, savedir=args.savedir)
+
+        elif args.outlier == "weight":
+            from lib.utils.model_dict import WEIGHT_DICT
+
+            config = WEIGHT_DICT.get(args.model, WEIGHT_DICT["llama2_7b"])
+            layer_id = config["layer_id"]
+
+            if args.model in ["llama2_7b", "llama2_7b_chat", "llama2_13b", "llama2_13b_chat", "llama3_8b", "mistral_7b", "mistral_7b_instruct"]:
+                weight = model.model.layers[layer_id].mlp.down_proj.weight.data
+            elif args.model in ["phi2"]:
+                weight = model.model.layers[layer_id].mlp.fc2.weight.data
+            elif args.model in ["mpt_7b"]:
+                weight = model.transformer.blocks[layer_id].ffn.down_proj.weight.data
+            elif args.model in ["opt_7b"]:
+                weight = model.model.decoder.layers[layer_id].fc2.weight.data
+            elif args.model in ["falcon_7b"]:
+                weight = model.transformer.h[layer_id].mlp.dense_4h_to_h.weight.data
+            else:
+                weight = model.model.layers[layer_id].mlp.down_proj.weight.data
+
+            lib.plot_3d_weight_outlier(weight, layer_id, args.model, config, savedir=args.savedir)
 
 
     elif args.exp5: ### extract activation tensors for evolution analysis

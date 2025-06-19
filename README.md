@@ -98,6 +98,8 @@ These scripts are used to visualize the existence of outliers in different compo
 * `existence_attention_outliers.py`: Visualizes the presence of outliers within the attention scores across different attention heads and layers.
 * `existence_weight_outliers.py`: Visualizes the existence of outliers in the weight matrices of the model.
 
+The individual scripts are still provided for reference, but the same plots can now be generated directly from `main_llm.py` using the `--outlier` option (e.g. `--outlier act_layer`).
+
 #### Positional Analysis (`pos_*` scripts)
 These scripts are used to visualize the specific positions where outliers occur (Figure 3~6 in paper):
 * `pos_activation_outliers_down.py`: Visualizes the specific positions of activation outliers in the inputs of the down-projection.
