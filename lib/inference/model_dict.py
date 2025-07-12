@@ -138,8 +138,8 @@ MODEL_DICT_LLMs = {
         "model_id": "EleutherAI/pythia-160m",
         "cache_dir": CACHE_DIR_BASE,
     },
-    "pythia_400m": {
-        "model_id": "EleutherAI/pythia-400m",
+    "pythia_410m": {
+        "model_id": "EleutherAI/pythia-410m",
         "cache_dir": CACHE_DIR_BASE,
     },
     "pythia_1b": {

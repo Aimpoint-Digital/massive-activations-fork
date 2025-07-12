@@ -35,7 +35,7 @@ MODEL_TITLE_DICT= ModelTitleDict({"llama2_7b": "LLaMA-2-7B", "mistral_7b": "Mist
         "gpt2": "GPT-2", "gpt2_large": "GPT-2-Large", "gpt2_xl": "GPT-2-XL", "gpt2_medium": "GPT-2-Medium",
         "mistral_moe_instruct": "Mixtral-8x7B-Instruct", "mistral_7b_instruct": "Mistral-7B-Instruct",
         "pythia_14m": "Pythia-14M", "pythia_70m": "Pythia-70M", "pythia_160m": "Pythia-160M",
-        "pythia_400m": "Pythia-400M", 
+        "pythia_410m": "Pythia-410M", 
         "pythia_1b": "Pythia-1B",
         "pythia_1.4b": "Pythia-1.4B",
         "pythia_2.8b": "Pythia-2.8B",
@@ -185,22 +185,236 @@ def plot_layer_ax_sub(ax, mean, model_name, revision=""):
     ax.tick_params(axis='y', which='major', pad=0.4)
     ax.grid(axis='x', color='0.75')
 
+    return ax.get_legend_handles_labels()
 
-def plot_layer_ax(obj, model_name, savedir, revision=""):
+def plot_layer_ax_dual_axis(ax, mean, model_name, revision=""):
+    """
+    Plot Top-1/2/3 on the left y–axis and the median on a *separate* right y–axis,
+    so differences in scale are easier to see.
+    """
+    colors = ["cornflowerblue", "mediumseagreen", "C4",  # Top-1..3
+              "dimgrey"]                                 # Median
+
+    x_axis = np.arange(mean.shape[-1]) + 1
+
+    # -------- left axis: Top-k curves --------
+    for i in range(3):
+        ax.plot(
+            x_axis, mean[i],
+            label=f"Top {i+1}",
+            color=colors[i],
+            linestyle="-",
+            marker="o",
+            markerfacecolor="none",
+            markersize=5,
+        )
+
+    ax.set_xlabel("Layers", fontsize=18, labelpad=0.8)
+    ax.set_ylabel("Top-k Magnitudes", fontsize=18)
+    ax.tick_params(axis="x", which="major", pad=1.0)
+    ax.tick_params(axis="y", which="major", pad=0.4)
+    ax.grid(axis="x", color="0.75")
+
+    # -------- right axis: median --------
+    ax_r = ax.twinx()
+    ax_r.plot(
+        x_axis, mean[-1],
+        label="Median",
+        color=colors[-1],
+        linestyle="--",
+        marker="v",
+        markerfacecolor="none",
+        markersize=5,
+    )
+    ax_r.set_ylabel("Median Magnitude", fontsize=18)
+    ax_r.tick_params(axis="y", which="major", pad=0.4)
+
+    # -------- shared cosmetics --------
+    title = MODEL_TITLE_DICT[model_name]
+    if revision:
+        title += f" (Revision {revision})"
+    ax.set_title(title, fontsize=18, fontweight="bold")
+
+    num_layers = mean.shape[1]
+    xticks = [1, num_layers // 4, num_layers // 2, (3 * num_layers) // 4, num_layers]
+    ax.set_xticks(xticks, xticks, fontsize=16)
+
+    # One combined legend (handles from both axes)
+    handles, labels = [], []
+    for a in (ax, ax_r):
+        h, l = a.get_legend_handles_labels()
+        handles.extend(h)
+        labels.extend(l)
+        
+    return handles, labels
+
+
+def plot_layer_ax_ratio(ax, mean, model_name, revision=""):
+    """
+    Plot (Top-1 / Median), (Top-2 / Median), (Top-3 / Median) instead of raw magnitudes.
+    Median itself is *not* drawn.
+    """
+    colors = ["cornflowerblue", "mediumseagreen", "C4"]
+
+    x_axis = np.arange(mean.shape[-1]) + 1
+    median = mean[-1]
+
+    # Guard against division by zero
+    median_safe = np.where(median == 0, np.nan, median)
+
+    for i in range(3):
+        ratio = mean[i] / median_safe
+        ax.plot(
+            x_axis, ratio,
+            label=f"Top {i+1} / Median",
+            color=colors[i],
+            linestyle="-",
+            marker="o",
+            markerfacecolor="none",
+            markersize=5,
+        )
+
+    title = MODEL_TITLE_DICT[model_name]
+    if revision:
+        title += f" (Revision {revision})"
+    ax.set_title(title, fontsize=18, fontweight="bold")
+    
+    num_layers = mean.shape[1]
+    xticks = [1, num_layers // 4, num_layers // 2, (3 * num_layers) // 4, num_layers]
+    ax.set_xticks(xticks, xticks, fontsize=16)
+
+    ax.set_xlabel("Layers", fontsize=18, labelpad=0.8)
+    ax.set_ylabel("Top-k / Median", fontsize=18)
+    ax.tick_params(axis="x", which="major", pad=1.0)
+    ax.tick_params(axis="y", which="major", pad=0.4)
+    ax.grid(axis="x", color="0.75")
+
+    return ax.get_legend_handles_labels()
+
+def plot_layer_ax_mag_and_ratio(ax, mean, model_name, revision=""):
+    """
+    Left  axis: Top-1/2/3 + Median magnitudes  (solid lines)
+    Right axis: Top-k ÷ Median ratios          (dashed lines)
+    Legend: two columns  |  magnitudes || ratios
+    """
+    # ── setup ────────────────────────────────────────────────────────────────
+    colors = ["cornflowerblue", "mediumseagreen", "C4", "dimgrey"]  # last = median
+    x_axis = np.arange(mean.shape[-1]) + 1
+    num_layers = mean.shape[1]
+
+    # ── 1. magnitudes on *left* axis ────────────────────────────────────────
+    mag_labels = []
+    mag_handles = []
+
+    for i in range(3):
+        h,   = ax.plot(
+            x_axis, mean[i],
+            label=f"Top {i+1}",
+            color=colors[i],
+            linestyle="-",
+            marker="o",
+            markerfacecolor="none",
+            markersize=5,
+        )
+        mag_labels.append(h.get_label())
+        mag_handles.append(h)
+
+    h_median, = ax.plot(
+        x_axis, mean[-1],
+        label="Median",
+        color=colors[-1],
+        linestyle="-",
+        marker="v",
+        markerfacecolor="none",
+        markersize=5,
+    )
+    mag_labels.append(h_median.get_label())
+    mag_handles.append(h_median)
+
+    ax.set_xlabel("Layers", fontsize=18, labelpad=0.8)
+    ax.set_ylabel("Magnitudes", fontsize=18)
+    ax.tick_params(axis="x", which="major", pad=1.0)
+    ax.tick_params(axis="y", which="major", pad=0.4)
+    ax.grid(axis="x", color="0.75")
+
+    # ── 2. ratios on *right* axis ───────────────────────────────────────────
+    ax_r = ax.twinx()
+    ax_r.set_ylabel("Ratios", fontsize=18)
+    ax_r.tick_params(axis="y", which="major", pad=0.4)
+
+    median_safe = np.where(mean[-1] == 0, np.nan, mean[-1])
+    ratio_labels = []
+    ratio_handles = []
+
+    for i in range(3):
+        ratio = mean[i] / median_safe
+        h,   = ax_r.plot(
+            x_axis, ratio,
+            label=f"Top {i+1} : Median",
+            color=colors[i],
+            linestyle="--",
+            marker="x",
+            markersize=4,
+        )
+        ratio_labels.append(h.get_label())
+        ratio_handles.append(h)
+
+    # ── 3. title & x-ticks ──────────────────────────────────────────────────
+    title = MODEL_TITLE_DICT[model_name]
+    if revision:
+        title += f" (Revision {revision})"
+    ax.set_title(title, fontsize=18, fontweight="bold")
+
+    # De-duplicate and keep order for small layer counts
+    xticks_raw = [1, num_layers // 4, num_layers // 2,
+                  3 * num_layers // 4, num_layers]
+    xticks = []
+    for t in xticks_raw:
+        if t not in xticks:
+            xticks.append(t)
+    ax.set_xticks(xticks, xticks, fontsize=16)
+
+    # ── 4. legend in two columns (magnitudes | ratios) ──────────────────────
+    handles, labels = [], []
+
+    # interleave Top-1, ratio-1, Top-2, ratio-2, Top-3, ratio-3
+    for k in range(3):
+        handles.extend([mag_handles[k], ratio_handles[k]])
+        labels.extend([mag_labels[k],  ratio_labels[k]])
+
+    # finally append the Median magnitude
+    handles.append(mag_handles[-1])
+    labels.append(mag_labels[-1])
+
+    return handles, labels
+
+
+
+def plot_layer_ax(obj, model_name, savedir, revision="", mode="dual_axis"):
     fig, axs = plt.subplots(nrows=1, ncols=1, figsize=(7.5, 4.5))
     fig.tight_layout() # Or equivalently,  "plt.tight_layout()"
     plt.subplots_adjust(wspace=0.13)
 
     mean = np.mean(obj,axis=0)
-    plot_layer_ax_sub(axs, mean, model_name, revision=revision)
-    leg = axs.legend(
-        loc='center', bbox_to_anchor=(0.5, -0.25),
-        ncol=4, fancybox=True, prop={'size': 14}
-    )
+    if mode == "dual_axis":
+        handles, labels = plot_layer_ax_dual_axis(axs, mean, model_name, revision=revision)
+    elif mode == "ratio":
+        handles, labels = plot_layer_ax_ratio(axs, mean, model_name, revision=revision)
+    elif mode == "mag_and_ratio":
+        handles, labels = plot_layer_ax_mag_and_ratio(axs, mean, model_name, revision=revision)
+    else:
+        handles, labels = plot_layer_ax_sub(axs, mean, model_name, revision=revision)
+    
+    leg = axs.legend(handles, labels,
+                    ncol=4,
+                    loc="center",
+                    bbox_to_anchor=(0.5, -0.25),
+                    fancybox=True,
+                    prop={'size': 14})
     leg.get_frame().set_edgecolor('silver')
     leg.get_frame().set_linewidth(1.0)
 
-    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}.png"), bbox_inches="tight", dpi=200)
+    plt.savefig(os.path.join(savedir, f"{model_name}--{revision}--{mode}.png"), bbox_inches="tight", dpi=200)
 
 
 def plot_attn_sub(ax, corr, model_name, layer_id, revision=""):
