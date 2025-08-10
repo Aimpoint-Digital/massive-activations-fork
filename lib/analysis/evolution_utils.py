@@ -838,8 +838,7 @@ def _plot_fit_layer_n_simple(
 # 7.  Plot param evolution + R²
 # --------------------------------------------------------------------------
 def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
-
-    print(f"Score R2 is: {r2_arrs}")
+    
     # assume all arrays are same length L
     L = len(next(iter(r2_arrs.values())))
     layers = np.arange(1, L + 1)
@@ -858,6 +857,8 @@ def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
         ymax = min(max(r2_arr) + 0.005, 1.0)
         global_ymin = min(global_ymin, ymin)
         global_ymax = max(global_ymax, ymax)
+
+        print(f"Average R2 for {name}: {sum(r2_arr)/len(r2_arr)}")
 
     ax.set_xlabel("Layer index", fontsize=12)
     ax.set_ylabel(r"$R^2$", fontsize=12)
@@ -895,7 +896,6 @@ def _plot_aic(aic_arrs: Dict[str, np.ndarray],
     pad_ratio : float, optional
         Fractional padding added above/below the global min/max to avoid crowding.
     """
-    print(f"AIC scores: {aic_arrs}")
 
     L = len(next(iter(aic_arrs.values())))          # assume equal length
     layers = np.arange(1, L + 1)
