@@ -100,7 +100,7 @@ def view_data_by_layer(
         - Kind of time series. Str in: ("top1", "top2", "top3", "median")
         - List of tuples: (value, training step)
     """
-    kinds = ("top1", "top2", "top3", "median")
+    kinds = ("top1", "top2", "top3", "median", "top1_ratio", "top2_ratio", "top3_ratio")
     layer_size = next(iter(stats.values()))["mean"].shape[1]
     pbl = {layer_id: {k: [] for k in kinds} for layer_id in range(layer_size)}
 
@@ -182,27 +182,35 @@ class PBLSeriesLoader:
             series.append(LayerSeries(x=x, y=y, yerr=yerr))
         return series
 
-    def ratio_topk_median(self, k: int) -> List[LayerSeries]:
+    def ratio_topk_median(self, k: int, aggregation: str = 'ratio_first') -> List[LayerSeries]:
         """Return (Top-k / Median) series for each layer."""
         series = []
-        for i in range(len(self.pbl)):
-            num_mean = self.pbl[i][f"top{k}_mean"]
-            num_std = self.pbl[i][f"top{k}_std"]
-            denom_mean = self.pbl[i]["median_mean"]
-            denom_std = self.pbl[i]["median_std"]
-            tmp = []
-            for (v, s), (d, _), (st, _), (ds, _) in zip(num_mean, denom_mean, num_std, denom_std):
-                if d != 0:
-                    ratio = v / d
-                    if v != 0:
-                        ratio_err = ratio * math.sqrt((st / v) ** 2 + (ds / d) ** 2)
-                    else:
-                        ratio_err = abs(st / d)
-                    tmp.append((ratio, ratio_err, s))
-            y = np.array([t[0] for t in tmp], dtype=float)
-            yerr = np.array([t[1] for t in tmp], dtype=float)
-            x = np.array([t[2] for t in tmp], dtype=float)
-            series.append(LayerSeries(x=x, y=y, yerr=yerr))
+        if aggregation == 'ratio_first':
+            for layer in range(len(self.pbl)):
+                ratios, steps = zip(*self.pbl[layer][f"top{k}_ratio_mean"])
+                stds, _ = [0 for _ in zip(*self.pbl[layer][f"top{k}_ratio_std"])]
+
+                series.append(LayerSeries(x=np.array(steps), y=np.array(ratios), yerr=np.array(stds)))
+            
+        elif aggregation == 'agg_first':
+            for layer in range(len(self.pbl)):
+                num_mean = self.pbl[layer][f"top{k}_mean"]
+                num_std = self.pbl[layer][f"top{k}_std"]
+                denom_mean = self.pbl[layer]["median_mean"]
+                denom_std = self.pbl[layer]["median_std"]
+                tmp = []
+                for (v, s), (d, _), (st, _), (ds, _) in zip(num_mean, denom_mean, num_std, denom_std):
+                    if d != 0:
+                        ratio = v / d
+                        if v != 0:
+                            ratio_err = ratio * math.sqrt((st / v) ** 2 + (ds / d) ** 2)
+                        else:
+                            ratio_err = abs(st / d)
+                        tmp.append((ratio, ratio_err, s))
+                y = np.array([t[0] for t in tmp], dtype=float)
+                yerr = np.array([t[1] for t in tmp], dtype=float)
+                x = np.array([t[2] for t in tmp], dtype=float)
+                series.append(LayerSeries(x=x, y=y, yerr=yerr))
         return series
 
     def ratio_top1_median(self) -> List[LayerSeries]:
@@ -705,7 +713,7 @@ def _plot_fit_layer_n(
     ax1.grid(True)
 
     fig.suptitle(
-        f"{title} — Layer {layer_id+1} — best model: {best_model}",
+        f"{title} — Layer {layer_id+1} — best model: {best_model}, R2: {best_res['r2']}",
         fontsize=14,
         y=0.95,
     )
@@ -726,7 +734,7 @@ def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
     layers = np.arange(1, L + 1)
 
     fig, ax = plt.subplots(figsize=(7, 3.5))
-    fig.suptitle(f"{title} -- $R^2$ Comparison", fontsize=16, y=0.96)
+    fig.suptitle(f"{title} — $R^2$ Per Layer", fontsize=16, y=0.96)
 
     global_ymin, global_ymax = 1.0, 0.0
 
