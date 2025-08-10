@@ -12,10 +12,12 @@ from evolution_utils import (
     PBLSeriesLoader,
     plot_time_series,
     plot_series_results,
+    plot_series_simple_fits,
     _plot_ratio_time_series,
     _kfmt,
     _int_step,
     SERIES_DIRNAME,
+    FIT_PLOTS_DIRNAME,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -93,8 +95,67 @@ def plot(
         )
 
 
+def simple_fits(
+    result_root: str,
+    model_code: str,
+    quantity: str = "ratio",
+    layer_ids: str | None = None,
+    outdir: str = "plots/evolution",
+) -> None:
+    """
+    Plot simplified fit-only plots (no residuals, no std) for the specified series and layers.
+    layer_ids: comma-separated list of 0-based layer indices (e.g. "0,5,10").
+    If omitted, defaults to layers [0, mid, last].
+    """
+    root = Path(result_root) / model_code
+    stats = load_stats_dir(root / "stats")
+    pbl = view_data_by_layer(stats)
+    ratio, top1, median = load_layer_fits(Path(outdir) / model_code)
+    loader = PBLSeriesLoader(pbl)
+
+    series_map = {
+        "ratio": loader.ratio_top1_median(),
+        "top1": loader.top1_series(),
+        "median": loader.median_series(),
+    }
+    results_map = {"ratio": ratio, "top1": top1, "median": median}
+
+    if quantity not in series_map:
+        raise ValueError(f"Unknown series '{quantity}', must be one of {list(series_map)}")
+
+    series = series_map[quantity]
+    results = results_map[quantity]
+
+    plot_series_simple_fits(
+        series_by_layer=series,
+        results=results,
+        series_name=quantity,
+        model_code=model_code,
+        model_name=model_code.replace("_", " ").title(),
+        out_dir=Path(outdir) / model_code,
+        config={"k_ticks": True if "pythia" in model_code else False},
+    )
+
+
+def all(
+    result_root: str,
+    model_code: str,
+    quantities=("ratio", "top1", "median"),
+    outdir: str = "plots/evolution",
+):
+    fit(result_root, model_code, outdir)
+    time_series(result_root, model_code, outdir)
+    plot(result_root, model_code, quantities, outdir)
+
+
 def main():
-    fire.Fire({"fit": fit, "series": time_series, "plot": plot})
+    fire.Fire({
+        "fit": fit,
+        "series": time_series,
+        "plot": plot,
+        "simple_fits": simple_fits,
+        "all": all,
+    })
 
 
 if __name__ == "__main__":
