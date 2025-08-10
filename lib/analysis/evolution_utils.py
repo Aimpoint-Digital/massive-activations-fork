@@ -531,6 +531,50 @@ def plot_series_results(
         invert=True,
     )
 
+def plot_series_simple_fits(
+    series_by_layer: List[LayerSeries],
+    results: List[Dict[str, Any]],
+    series_name: str,
+    model_code: str,
+    model_name: str,
+    out_dir: Path,
+    config: dict,
+    layer_ids: List[int] | None = None,
+) -> None:
+    """
+    Generate simplified fit-only plots (no residuals, no std) for the specified layers.
+    If layer_ids is None, defaults to [0, mid, last].
+    """
+    fits_dir = out_dir / FIT_PLOTS_DIRNAME / series_name / "simple_fits"
+    fits_dir.mkdir(parents=True, exist_ok=True)
+
+    # choose the 0/mid/last layers by default
+    n_layers = len(series_by_layer)
+    if layer_ids is None:
+        mid_small = 2 * n_layers // 5
+        mid_mid = 3 * n_layers // 5
+        mid_later = 4 * n_layers // 5
+        layer_ids = [0, mid_small, mid_mid, mid_later, n_layers - 1]
+
+    x_axis_formatter = _kfmt if config.get("k_ticks", False) else _int_step
+    title_base = MODEL_TITLE_DICT.get(model_code, model_name)
+
+    for layer_idx in layer_ids:
+        series = series_by_layer[layer_idx]
+        layer_result = results[layer_idx]
+
+        outfile = fits_dir / f"layer_{layer_idx}_simplified.png"
+        _plot_fit_layer_n_simple(
+            series=series,
+            layer_result=layer_result,
+            quantity=series_name,
+            outfile=outfile,
+            title=title_base,
+            x_axis_formatter=x_axis_formatter,
+            layer_id=layer_idx,
+        )
+
+
 
 def plot_time_series(
     pbl: Dict[int, Dict[str, List[Tuple[float, int]]]],
@@ -718,6 +762,60 @@ def _plot_fit_layer_n(
         y=0.95,
     )
     fig.tight_layout(rect=[0, 0.03, 1, 0.93])
+    fig.savefig(outfile, dpi=150)
+    plt.close(fig)
+
+def _plot_fit_layer_n_simple(
+    series: LayerSeries,
+    layer_result: Dict[str, Any],
+    quantity: str,
+    outfile: Path,
+    title: str,
+    x_axis_formatter,
+    layer_id: int = 0,
+):
+    """Plot a single-layer series with best-model fit (no residuals, no std shading)."""
+
+    # pick best model by highest R²
+    best_model, best_res = max(
+        layer_result.items(), key=lambda kv: kv[1]["r2"]
+    )
+
+    x = np.asarray(series.x, dtype=float)
+    y = np.asarray(series.y, dtype=float)
+    x_fit = np.linspace(x.min(), x.max(), 500)
+    y_fit = MODELS[best_model]["func"](x_fit, *best_res["popt"])
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+
+    # format x-axis
+    ax.xaxis.set_major_locator(MaxNLocator(nbins=6, integer=True))
+    ax.xaxis.set_major_formatter(x_axis_formatter)
+
+    # plot data points (no error bars)
+    ax.scatter(x, y, s=20, color="C0", label="data")
+
+    # plot fit curve
+    ax.plot(x_fit, y_fit, color="C1", lw=1.5, label=f"fit")
+
+    ax.set_xlabel("Step")
+    ax.set_ylabel(quantity)
+    ax.set_title(f"{title} — Layer {layer_id+1}", fontsize=14)
+    ax.legend()
+    ax.grid(True, alpha=0.4)
+
+    # annotate R² in the corner
+    r2 = best_res["r2"]
+    ax.text(
+        0.98, 0.02,
+        f"$R^2$ = {r2:.3f}",
+        transform=ax.transAxes,
+        ha="right", va="bottom",
+        fontsize=10,
+        bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="0.8", alpha=0.7)
+    )
+
+    fig.tight_layout()
     fig.savefig(outfile, dpi=150)
     plt.close(fig)
 
