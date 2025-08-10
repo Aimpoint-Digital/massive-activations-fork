@@ -38,11 +38,13 @@ if __name__ == "__main__":
     parser.add_argument("--reset_type", type=str, default="set_mean")
     parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
     parser.add_argument("--savedir", type=str)
+    parser.add_argument("--cached_results_dir", type=str, default=None,)
     args = parser.parse_args()
 
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    save_stats_path = os.path.join(args.savedir, "stats")
+    save_stats_path = os.path.join(args.cached_results_dir) if args.cached_results_dir else os.path.join(args.savedir, "stats")
+    print(f"Saving stats to {save_stats_path}")
     os.makedirs(args.savedir, exist_ok=True)
     os.makedirs(save_stats_path, exist_ok=True)
 
