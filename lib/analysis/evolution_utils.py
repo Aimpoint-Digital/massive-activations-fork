@@ -72,13 +72,26 @@ def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
             print(f"Skipping {f.name} – too much data density in lower checkpoints of pythia")
             continue
 
+        # Data shape: (batch, metric, layer_size):
+        #   - batch: number of samples in the batch
+        #   - metric: 4 measured metrics (top1, top2, top3, median)
+        #   - layer_size: number of layers
         data = np.array(eval(f.read_text()), dtype=np.float32)
+        
+        # We create 3 new metrics: top1_ratio, top2_ratio, top3_ratio
+        # top1_ratio = top1 / median
+        # top2_ratio = top2 / median
+        # top3_ratio = top3 / median
+        data = np.concatenate([data, data[:,0:3,:] / data[:,[3,3,3],:]], axis=1)
+
         # data shape originally: (batch, 4, layer_size)
+        # Now (batch, 7, layer size)
         if data.ndim == 3:      # [B, 4, L]
             mins = data.min(axis=0)
             maxs = data.max(axis=0)
             means = data.mean(axis=0)   # -> (4, L)
             stds = data.std(axis=0)
+
         stats[step] = {
             "mean": means,
             "min":  mins,
