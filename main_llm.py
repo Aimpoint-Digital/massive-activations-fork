@@ -19,28 +19,49 @@ print('transformers', version('transformers'))
 print('accelerate', version('accelerate'))
 print('# of gpus: ', torch.cuda.device_count())
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
+def run_discovery(
+    model,
+    dataset="wikitext",
+    seed=1,
+    revision="main",
+    exp1=False,
+    exp2=False,
+    exp3=False,
+    exp4=False,
+    exp5=False,
+    exp6=False,
+    layer_id=1,
+    reset_type="set_mean",
+    access_token=None,
+    savedir=None,
+    cached_results_dir=None,
+):
+    if access_token is None:
+        access_token = os.environ.get('HF_TOKEN', '')
+    if savedir is None:
+        savedir = f"./results/{model}"
 
-    parser.add_argument('--model', type=str, help='LLaMA model')
-    parser.add_argument("--dataset", type=str, default="wikitext")
-    parser.add_argument('--seed',type=int, default=1, help='Seed for sampling the calibration data.')
-    parser.add_argument("--revision", type=str, default="main")
+    args = argparse.Namespace(
+        model=model,
+        dataset=dataset,
+        seed=seed,
+        revision=revision,
+        exp1=exp1,
+        exp2=exp2,
+        exp3=exp3,
+        exp4=exp4,
+        exp5=exp5,
+        exp6=exp6,
+        layer_id=layer_id,
+        reset_type=reset_type,
+        access_token=access_token,
+        savedir=savedir,
+        cached_results_dir=cached_results_dir,
+    )
+    return _run_discovery(args)
 
-    parser.add_argument("--exp1", action="store_true", help="plot 3d feature")
-    parser.add_argument("--exp2", action="store_true", help="layerwise analysis")
-    parser.add_argument("--exp3", action="store_true", help="intervention analysis")
-    parser.add_argument("--exp4", action="store_true", help="attention visualization")
-    parser.add_argument("--exp5", action="store_true", help="extract activation tensors for evolution analysis")
-    parser.add_argument("--exp6", action="store_true",
-                    help="offline evolution-analysis (no new forward passes)")
-    parser.add_argument("--layer_id", type=int, default=1)
-    parser.add_argument("--reset_type", type=str, default="set_mean")
-    parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
-    parser.add_argument("--savedir", type=str)
-    parser.add_argument("--cached_results_dir", type=str, default=None,)
-    args = parser.parse_args()
 
+def _run_discovery(args):
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
     save_stats_path = os.path.join(args.cached_results_dir) if args.cached_results_dir else os.path.join(args.savedir, "stats")
@@ -48,13 +69,12 @@ if __name__ == "__main__":
     os.makedirs(args.savedir, exist_ok=True)
     os.makedirs(save_stats_path, exist_ok=True)
 
-
     start_0 = time.time()
     if args.exp1: ### visualize the output feature of a layer in LLMs
 
         save_stats_file = os.path.join(save_stats_path, f"exp1_{args.model}_{args.revision}_{args.layer_id}")
         if os.path.exists(save_stats_file):
-            with open(save_stats_file, 'w') as f:
+            with open(save_stats_file, 'r') as f:
                 stats = eval(f.read())
 
         else:
@@ -393,4 +413,29 @@ if __name__ == "__main__":
             )
 
 
-    print(f"Took {start_0 - time.time()} seconds to do experiment and plots")
+    print(f"Took {time.time() - start_0} seconds to do experiment and plots")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+
+    parser.add_argument('--model', type=str, help='LLaMA model')
+    parser.add_argument("--dataset", type=str, default="wikitext")
+    parser.add_argument('--seed',type=int, default=1, help='Seed for sampling the calibration data.')
+    parser.add_argument("--revision", type=str, default="main")
+
+    parser.add_argument("--exp1", action="store_true", help="plot 3d feature")
+    parser.add_argument("--exp2", action="store_true", help="layerwise analysis")
+    parser.add_argument("--exp3", action="store_true", help="intervention analysis")
+    parser.add_argument("--exp4", action="store_true", help="attention visualization")
+    parser.add_argument("--exp5", action="store_true", help="extract activation tensors for evolution analysis")
+    parser.add_argument("--exp6", action="store_true",
+                    help="offline evolution-analysis (no new forward passes)")
+    parser.add_argument("--layer_id", type=int, default=1)
+    parser.add_argument("--reset_type", type=str, default="set_mean")
+    parser.add_argument("--access_token", type=str, help="type in your access token here", default=os.environ.get('HF_TOKEN', ''))
+    parser.add_argument("--savedir", type=str)
+    parser.add_argument("--cached_results_dir", type=str, default=None,)
+    args = parser.parse_args()
+
+    _run_discovery(args)

@@ -15,22 +15,41 @@ print('transformers', version('transformers'))
 print('accelerate', version('accelerate'))
 print('# of gpus: ', torch.cuda.device_count())
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument('--model_family', type=str)
-    parser.add_argument('--model_size', type=str)
-    parser.add_argument("--layer_id", type=int, default=1)
-    parser.add_argument('--exp1', action="store_true", help="plot 3d feature")
-    parser.add_argument('--exp2', action="store_true", help="layerwise analysis")
-    parser.add_argument('--exp3', action="store_true", help="test original and fix-reg-mean accuracy")
-    parser.add_argument('--imagenet_dir', type=str, default="/home/mingjies/imagenet-data/val")
-    parser.add_argument('--linear_head_path', type=str, default="/data/locus/project_data/project_data2/mingjies/dinov2")
-    parser.add_argument('--reg_feat_mean', type=str, default="assets/reg_feat_mean/")
-    parser.add_argument('--seed', type=int, default=0)
-    parser.add_argument('--num_imgs_mean', type=int, default=10)
-    parser.add_argument('--savedir', type=str)
-    args = parser.parse_args()
+def run_vit_discovery(
+    model_family,
+    model_size,
+    layer_id=1,
+    exp1=False,
+    exp2=False,
+    exp3=False,
+    imagenet_dir="/home/mingjies/imagenet-data/val",
+    linear_head_path="/data/locus/project_data/project_data2/mingjies/dinov2",
+    reg_feat_mean="assets/reg_feat_mean/",
+    seed=0,
+    num_imgs_mean=10,
+    savedir=None,
+):
+    if savedir is None:
+        savedir = f"./results/vit_{model_family}_{model_size}"
 
+    args = argparse.Namespace(
+        model_family=model_family,
+        model_size=model_size,
+        layer_id=layer_id,
+        exp1=exp1,
+        exp2=exp2,
+        exp3=exp3,
+        imagenet_dir=imagenet_dir,
+        linear_head_path=linear_head_path,
+        reg_feat_mean=reg_feat_mean,
+        seed=seed,
+        num_imgs_mean=num_imgs_mean,
+        savedir=savedir,
+    )
+    return _run_vit_discovery(args)
+
+
+def _run_vit_discovery(args):
     torch.manual_seed(args.seed)
 
     if not os.path.exists(args.savedir):
@@ -43,17 +62,17 @@ if __name__ == "__main__":
         layer = layers[layer_id]
         mp.enable_vit_custom_block(layer, layer_id)
 
-        img_path = os.path.join("assets", f"bird.png")
+        img_path = os.path.join("assets", "bird.png")
         img = Image.open(img_path)
         img = val_transform(img).unsqueeze(0).cuda()
 
         with torch.no_grad():
-            output = model(img)
+            model(img)
 
         feat_abs = layers[layer_id].feat.abs()
 
         lib.plot_3d_feat_vit(feat_abs, layer_id, args.model_family, args.model_size, args.savedir)
-        # torch.save(stats, os.path.join(args.savedir, f"stats.pt"))
+        # torch.save(stats, os.path.join(args.savedir, "stats.pt"))
 
     elif args.exp2:
         for layer_id in range(len(layers)):
@@ -69,7 +88,7 @@ if __name__ == "__main__":
             images = images.unsqueeze(0).cuda()
 
             with torch.no_grad():
-                output = model(images)
+                model(images)
 
             layer_stats_np = np.zeros((4, len(layers)))
             for layer_id in range(len(layers)):
@@ -96,3 +115,22 @@ if __name__ == "__main__":
         lib.fix_reg_mean(args, model)
         top1_acc = lib.test_imagenet(model, dataloader)
         print(f"{args.model_family} ViT-{args.model_size} fix-reg-mean accuracy: {top1_acc}", file=f, flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--model_family', type=str)
+    parser.add_argument('--model_size', type=str)
+    parser.add_argument("--layer_id", type=int, default=1)
+    parser.add_argument('--exp1', action="store_true", help="plot 3d feature")
+    parser.add_argument('--exp2', action="store_true", help="layerwise analysis")
+    parser.add_argument('--exp3', action="store_true", help="test original and fix-reg-mean accuracy")
+    parser.add_argument('--imagenet_dir', type=str, default="/home/mingjies/imagenet-data/val")
+    parser.add_argument('--linear_head_path', type=str, default="/data/locus/project_data/project_data2/mingjies/dinov2")
+    parser.add_argument('--reg_feat_mean', type=str, default="assets/reg_feat_mean/")
+    parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument('--num_imgs_mean', type=int, default=10)
+    parser.add_argument('--savedir', type=str)
+    args = parser.parse_args()
+
+    _run_vit_discovery(args)

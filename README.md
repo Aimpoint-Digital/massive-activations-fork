@@ -1,13 +1,17 @@
-# Massive Activations in Large Language Models
+# Hidden Dynamics of Massive Activations During Transformer Training
 
 Official PyTorch implementation of our paper:
 
-**Massive Activations in Large Language Models** </br>
-[Mingjie Sun](https://eric-mingjie.github.io/), [Xinlei Chen](https://xinleic.xyz/), [J. Zico Kolter](https://zicokolter.com/), [Zhuang Liu](https://liuzhuang13.github.io/) <br>
-Carnegie Mellon University, Meta AI Research and Bosch Center for AI  <br>
-[Paper](https://arxiv.org/abs/2402.17762) - [Project page](https://eric-mingjie.github.io/massive-activations/index.html)
+**Hidden Dynamics of Massive Activations During Transformer Training** </br>
+Jorge Gallego Feliciano, Aaron McCledon, Juan Morinelli, Stavros
+Zervoudakis, Antonios Saravanos <br>
+[Aimpoint Digital](https://www.aimpointdigital.com/) and [NYU](https://www.nyu.edu/)  <br>
+[Paper](https://arxiv.org/abs/2508.03616)
 
-Most of the experiments in this paper were done on one A6000 GPU.
+Most of the experiments in this paper were done on one M4 GPU.
+
+
+This repository builds on the work done in [Massive Activations in Large Language Models](https://arxiv.org/abs/2402.17762) and their [repository](https://github.com/locuslab/massive-activations), and expanding the original functionality with our own experiments.
 
 ---
 <p align="center">
@@ -15,12 +19,23 @@ Most of the experiments in this paper were done on one A6000 GPU.
 class="center">
 </p>
 
-This paper studies the existence of *massive activations* in Large Language Models (LLMs). These activations have significantly larger magnitudes than other activations while on the other hand are extremely few in quantity.
+This paper studies the evolution of *massive activations* in Large Language Models (LLMs) during training. These activations have significantly larger magnitudes than other activations while on the other hand are extremely few in quantity.
 
 ## This repository
 
 ### Setup 
 Installation instructions can be found in [INSTALL.md](INSTALL.md).
+
+### Unified CLI
+Use `cli.py` as the main entrypoint to run discovery, batch runs, and evolution analysis:
+```sh
+python cli.py help
+python cli.py discover-llm --model pythia_1b --exp2 --savedir ./results
+python cli.py launch --model pythia_1b --exp5 --savedir ./results-evolution
+python cli.py analyze --result_root ./results-evolution --model_code pythia_1b
+```
+Flags `exp1`–`exp5` match the original Massive Activations repository; the evolution analysis commands (`launch`, `analyze`, `fit`, `time-series`, `plot`, `simple-fits`) are from our paper.
+
 
 ### Outline
 The contents of this repository are as follows:
@@ -111,6 +126,16 @@ This project is released under the MIT license. Please see the [LICENSE](LICENSE
 
 ## Reference 
 ```bibtex
+@misc{gallegofeliciano2025hiddendynamicsmassiveactivations,
+      title={Hidden Dynamics of Massive Activations in Transformer Training}, 
+      author={Jorge Gallego-Feliciano and S. Aaron McClendon and Juan Morinelli and Stavros Zervoudakis and Antonios Saravanos},
+      year={2025},
+      eprint={2508.03616},
+      archivePrefix={arXiv},
+      primaryClass={cs.AI},
+      url={https://arxiv.org/abs/2508.03616}, 
+}
+
 @article{sun2024massive,
   title={Massive Activations in Large Language Models}, 
   author={Sun, Mingjie and Chen, Xinlei and Kolter, J. Zico and Liu, Zhuang},
