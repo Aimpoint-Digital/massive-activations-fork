@@ -20,9 +20,12 @@ def pythia_custom_attention_forward(
     hidden_states,
     attention_mask=None,
     position_ids=None,
-    past_key_value=None,
+    head_mask=None,
+    layer_past=None,
     output_attentions=False,
     use_cache=False,
+    cache_position=None,
+    position_embeddings=None,
     **kwargs,
 ) -> Tuple[torch.Tensor, Optional[torch.Tensor], Optional[Tuple[torch.Tensor]]]:
     """
@@ -30,18 +33,12 @@ def pythia_custom_attention_forward(
     It intercepts intermediate states (queries, keys, values, attention logits, and probs).
     """
     bsz, q_len, _ = hidden_states.size()
-    
-    # Compute combined QKV projection.
-    # Assumption: self.query_key_value outputs a tensor of shape (bsz, q_len, 3 * hidden_size)
-    qkv = self.query_key_value(hidden_states)
-    # Split evenly into query, key, and value.
-    q, k, v = qkv.split(self.hidden_size, dim=-1)
+    input_shape = hidden_states.shape[:-1]
+    hidden_shape = (*input_shape, -1, 3 * self.head_size)
 
-    
-    # Reshape into (bsz, num_heads, seq_len, head_dim).
-    query_states = q.view(bsz, q_len, self.num_heads, self.head_dim).transpose(1, 2)
-    key_states = k.view(bsz, q_len, self.num_key_value_heads, self.head_dim).transpose(1, 2)
-    value_states = v.view(bsz, q_len, self.num_key_value_heads, self.head_dim).transpose(1, 2)
+    # Compute combined QKV projection and split.
+    qkv = self.query_key_value(hidden_states).view(hidden_shape).transpose(1, 2)
+    query_states, key_states, value_states = qkv.chunk(3, dim=-1)
     
     # Capture intermediate activations.
     self.query_states = query_states.detach().cpu().clone()
@@ -49,61 +46,65 @@ def pythia_custom_attention_forward(
     self.value_states = value_states.detach().cpu().clone()
     
     # Adjust key/value sequence length if caching is used.
-    kv_seq_len = key_states.size(-2)
-    if past_key_value is not None:
-        if not hasattr(self, "layer_idx") or self.layer_idx is None:
-            raise ValueError("Cache structure requires initializing the attention module with a layer index.")
-        kv_seq_len += past_key_value.get_usable_length(kv_seq_len, self.layer_idx)
-    
+    if position_embeddings is None:
+        if hasattr(self, "rotary_emb"):
+            kv_seq_len = key_states.size(-2)
+            if layer_past is not None and hasattr(layer_past, "get_usable_length"):
+                if not hasattr(self, "layer_idx") or self.layer_idx is None:
+                    raise ValueError("Cache structure requires initializing the attention module with a layer index.")
+                kv_seq_len += layer_past.get_usable_length(kv_seq_len, self.layer_idx)
+            try:
+                cos, sin = self.rotary_emb(value_states, seq_len=kv_seq_len)
+            except TypeError:
+                cos, sin = self.rotary_emb(value_states, position_ids)
+        else:
+            raise ValueError(
+                "position_embeddings must be provided for GPTNeoXAttention with this transformers version."
+            )
+    else:
+        cos, sin = position_embeddings
+
     # Apply rotary positional embeddings.
-    cos, sin = self.rotary_emb(value_states, seq_len=kv_seq_len)
     query_states, key_states = apply_rotary_pos_emb(query_states, key_states, cos, sin, position_ids)
-    
+
     # Update key and value states if using cached values.
-    if past_key_value is not None:
+    if layer_past is not None and hasattr(layer_past, "update"):
         cache_kwargs = {"sin": sin, "cos": cos}
-        key_states, value_states = past_key_value.update(key_states, value_states, self.layer_idx, cache_kwargs)
-    
-    # Repeat key/value heads if needed.
-    #key_states = repeat_kv(key_states, self.num_key_value_groups)
-    #value_states = repeat_kv(value_states, self.num_key_value_groups)
+        if cache_position is not None:
+            cache_kwargs["cache_position"] = cache_position
+        if hasattr(self, "rotary_ndims"):
+            cache_kwargs["partial_rotation_size"] = self.rotary_ndims
+        key_states, value_states = layer_past.update(key_states, value_states, self.layer_idx, cache_kwargs)
 
     # Compute attention weights and scale.
     attn_weights = torch.matmul(
-        query_states.to(torch.float32),
-        key_states.to(torch.float32).transpose(2, 3)
-    ) / math.sqrt(self.head_dim)
-    
-    
-    if attn_weights.size() != (bsz, self.num_heads, q_len, kv_seq_len):
-        raise ValueError(f"Attention weights have unexpected shape: {attn_weights.size()}")
+        query_states,
+        key_states.transpose(2, 3)
+    ) * getattr(self, "scaling", 1.0 / math.sqrt(self.head_size))
 
     if attention_mask is not None:
-        if attention_mask.size() != (bsz, 1, q_len, kv_seq_len):
-            raise ValueError(f"Attention mask has unexpected shape: {attention_mask.size()}")
-        # Cast attention_mask to the same type as attn_weights
-    attn_weights = attn_weights + attention_mask.to(attn_weights.dtype)
+        causal_mask = attention_mask[:, :, :, : key_states.shape[-2]]
+        attn_weights = attn_weights + causal_mask
     
     # Store raw attention logits.
     self.attn_logits = attn_weights
     
     # Compute attention probabilities.
     attn_probs = nn.functional.softmax(attn_weights, dim=-1, dtype=torch.float32).to(value_states.dtype)
+    if head_mask is not None:
+        attn_probs = attn_probs * head_mask
     self.attn_probs = attn_probs
     attn_probs = nn.functional.dropout(attn_probs, p=self.attention_dropout, training=self.training)
     
     # Compute attention output.
     attn_output = torch.matmul(attn_probs, value_states)
-    if attn_output.size() != (bsz, self.num_heads, q_len, self.head_dim):
-        raise ValueError(f"Attention output has unexpected shape: {attn_output.size()}")
-    
-    attn_output = attn_output.transpose(1, 2).contiguous().view(bsz, q_len, self.hidden_size)
+    attn_output = attn_output.transpose(1, 2).contiguous().reshape(*input_shape, -1)
     attn_output = self.dense(attn_output)
     
     if not output_attentions:
         attn_weights = None
     
-    return attn_output, attn_weights, past_key_value
+    return attn_output, attn_weights
 
 
 def enable_pythia_custom_attention(layer, layer_id):
@@ -125,6 +126,8 @@ def pythia_custom_decoderlayer_forward(
     use_cache: Optional[bool] = False,
     layer_past: Optional[Tuple[torch.Tensor]] = None,
     output_attentions: Optional[bool] = False,
+    cache_position: Optional[torch.LongTensor] = None,
+    position_embeddings: Optional[tuple[torch.Tensor, torch.Tensor]] = None,
     **kwargs,
 ) -> Tuple[torch.FloatTensor, Optional[Tuple[torch.FloatTensor, torch.FloatTensor]]]:
     """
@@ -142,6 +145,9 @@ def pythia_custom_decoderlayer_forward(
         head_mask=head_mask,
         use_cache=use_cache,
         output_attentions=output_attentions,
+        cache_position=cache_position,
+        position_embeddings=position_embeddings,
+        **kwargs,
     )
 
     attn_outputs = attention_layer_outputs[0]
@@ -163,10 +169,9 @@ def pythia_custom_decoderlayer_forward(
     # Capture the final features.
     self.feat = hidden_states.clone().detach().cpu().double()
     
-    if use_cache:
-        outputs = (hidden_states,) + outputs  # hidden_states, present, (attn_weights)
-    else:
-        outputs = (hidden_states,) + outputs[1:]  # hidden_states, (attn_weights)
+    outputs = (hidden_states,)
+    if output_attentions:
+        outputs = outputs + (attention_layer_outputs[1],)
     
     return outputs
 

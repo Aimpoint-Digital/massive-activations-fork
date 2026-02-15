@@ -5,7 +5,7 @@ Functions here are pure / stateless so they can be unit-tested.
 from __future__ import annotations
 import re, json
 from pathlib import Path
-from typing import Dict, List, Tuple, Sequence, Any
+from typing import Dict, List, Optional, Tuple, Sequence, Any
 from collections import defaultdict
 from dataclasses import dataclass
 
@@ -18,8 +18,8 @@ import math
 import numpy as np
 from scipy.optimize import curve_fit, minimize, least_squares
 
-from plot_utils_llm import MODEL_TITLE_DICT
-from time_series_models import MODELS, _normalise
+from .plot_utils_llm import MODEL_TITLE_DICT
+from .time_series_models import MODELS, _normalise
 
 mpl.rcParams.update({
     "font.size": 10,
@@ -46,11 +46,22 @@ FIT_PARAM_DIRNAME = "fit_params"
 # -------------------------------------------------
 # 1.  Data ingestion utilities
 # -------------------------------------------------
-def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
+def load_stats_dir(
+    stats_dir: Path,
+    *,
+    std_ddof: int = 0,
+    min_step_if_step_in_name: int = 1000,
+    layer_size: Optional[int] = None,
+) -> Dict[int, np.ndarray]:
     """
     Read every file in *stats_dir* and return
         {step: array(shape=(4, layer_size))}
     where each array is already *mean-pooled over the batch dim*.
+
+    Args:
+        std_ddof: Degrees of freedom for standard deviation (0 = population, 1 = sample).
+        min_step_if_step_in_name: Skip files named with "step" below this threshold (except step 0).
+        layer_size: Unused; kept for backward compatibility with older callers.
     """
 
     stats: Dict[int, np.ndarray] = {}
@@ -68,7 +79,7 @@ def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
         
         step = int(step_match.group(1))
 
-        if 'step' in f.name and step < 1000 and step > 0:
+        if 'step' in f.name and step < min_step_if_step_in_name and step > 0:
             print(f"Skipping {f.name} – too much data density in lower checkpoints of pythia")
             continue
 
@@ -90,7 +101,7 @@ def load_stats_dir(stats_dir: Path) -> Dict[int, np.ndarray]:
             mins = data.min(axis=0)
             maxs = data.max(axis=0)
             means = data.mean(axis=0)   # -> (4, L)
-            stds = data.std(axis=0)
+            stds = data.std(axis=0, ddof=std_ddof)
 
         stats[step] = {
             "mean": means,
@@ -164,7 +175,7 @@ class LayerSeries:
 
     x: np.ndarray
     y: np.ndarray
-    yerr: np.ndarray | None = None
+    yerr: Optional[np.ndarray] = None
 
 
 class PBLSeriesLoader:
@@ -552,7 +563,7 @@ def plot_series_simple_fits(
     model_name: str,
     out_dir: Path,
     config: dict,
-    layer_ids: List[int] | None = None,
+    layer_ids: Optional[List[int]] = None,
 ) -> None:
     """
     Generate simplified fit-only plots (no residuals, no std) for the specified layers.
@@ -936,8 +947,8 @@ def _plot_param_grid(
     params: Dict[str, np.ndarray],
     outfile: Path,
     title: str,
-    layers: List[int] | None = None,
-    chosen: Sequence[int] | Sequence[bool] | None = None,
+    layers: Optional[List[int]] = None,
+    chosen: Optional[Sequence[int] | Sequence[bool]] = None,
 ):
     """
     Plot per-layer fitted parameters for a model.
@@ -951,10 +962,10 @@ def _plot_param_grid(
         Where to save the PNG (dpi=200).
     title : str
         Figure title.
-    layers : list[int] | None, default=None
+    layers : Optional[List[int]], default=None
         1-based layer indices corresponding to the parameter vectors.  If
         None, they are taken as [1, …, M].
-    chosen : Sequence[int|bool] | None, default=None
+    chosen : Optional[Sequence[int|bool]], default=None
         Length-M vector with 1/True for the row (layer) that was selected
         among alternative models and 0/False otherwise.  Selected points are
         highlighted with a red circle.

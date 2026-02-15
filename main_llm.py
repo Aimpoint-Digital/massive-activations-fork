@@ -7,8 +7,8 @@ import time
 import numpy as np
 import torch
 
-import lib
-from lib import array # Needed to parse stored stat files
+import src
+from src import array # Needed to parse stored stat files
 import monkey_patch as mp
 
 from dotenv import load_dotenv
@@ -19,7 +19,7 @@ print('transformers', version('transformers'))
 print('accelerate', version('accelerate'))
 print('# of gpus: ', torch.cuda.device_count())
 
-def run_discovery(
+def run_llm_experiment(
     model,
     dataset="wikitext",
     seed=1,
@@ -58,360 +58,352 @@ def run_discovery(
         savedir=savedir,
         cached_results_dir=cached_results_dir,
     )
-    return _run_discovery(args)
+    return _run_llm_experiment(args)
 
 
-def _run_discovery(args):
+def _load_llm_and_report(args):
+    start = time.time()
+    model, tokenizer, device, layers, hidden_size, seq_len = src.load_llm(args)
+    print("================================================================")
+    print(f"Took {time.time() - start} seconds to load model")
+    print("  Using device: ", device)
+    print("  Model: ", args.model)
+    print("  Revision: ", args.revision)
+    return model, tokenizer, device, layers, hidden_size, seq_len
+
+
+def _enable_decoderlayer_for_model(model_name, layer, layer_id):
+    if "llama2" in model_name or "amber" in model_name:
+        mp.enable_llama_custom_decoderlayer(layer, layer_id)
+    elif "mistral" in model_name:
+        mp.enable_mistral_custom_decoderlayer(layer, layer_id)
+    elif "phi-2" in model_name:
+        mp.enable_phi2_custom_decoderlayer(layer, layer_id)
+    elif "pythia" in model_name:
+        mp.enable_pythia_custom_decoderlayer(layer, layer_id)
+    else:
+        raise ValueError(f"model {model_name} not supported")
+
+
+def _enable_attention_for_model(model_name, layer, layer_id):
+    if "llama2" in model_name:
+        return mp.enable_llama_custom_attention(layer, layer_id)
+    if "mistral" in model_name:
+        return mp.enable_mistral_custom_attention(layer, layer_id)
+    if "phi-2" in model_name:
+        return mp.enable_phi2_custom_attention(layer, layer_id)
+    if "pythia" in model_name:
+        return mp.enable_pythia_custom_attention(layer, layer_id)
+    raise ValueError(f"model {model_name} not supported")
+
+
+def _experiment_output_feature_visualization(args, save_stats_path):
+    """Visualize a single layer's output features and plot 3D + heatmap views."""
+    layer_id = args.layer_id - 1
+    save_stats_file = os.path.join(
+        save_stats_path,
+        f"exp1_{args.model}_{args.revision}_{args.layer_id}",
+    )
+    if os.path.exists(save_stats_file):
+        with open(save_stats_file, 'r') as f:
+            stats = eval(f.read())
+    else:
+        model, tokenizer, device, layers, hidden_size, seq_len = _load_llm_and_report(args)
+
+        _enable_decoderlayer_for_model(args.model, layers[layer_id], layer_id)
+
+        stats = {}
+        seq = "Summer is warm. Winter is cold."
+        valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+
+        print(f"Type of tokens: {valenc.type} tokens")
+
+        with torch.no_grad():
+            model(valenc)
+
+        seq_decoded = []
+        for i in range(valenc.shape[1]):
+            seq_decoded.append(tokenizer.decode(valenc[0, i].item()))
+
+        stats["seq"] = seq_decoded
+        feat_abs = layers[layer_id].feat.abs()
+
+        print(f"Feature abs shape: {feat_abs.shape} features")
+
+        stats[f"{layer_id}"] = feat_abs
+
+        # Save stats:
+        with open(save_stats_file, 'w') as f:
+            f.write(str(stats))
+
+    src.plot_3d_feat(stats, layer_id, args.model, args.savedir, args.revision)
+    src.plot_heatmap_feat(stats, layer_id, args.model, args.savedir, args.revision)
+
+
+def _experiment_layerwise_top_activations(args, save_stats_path):
+    """Plot per-layer top activation magnitudes and medians across sequences."""
+    save_stats_file = os.path.join(save_stats_path, f"exp2_{args.model}_{args.revision}")
+
+    if os.path.exists(save_stats_file):
+        with open(save_stats_file, 'r') as f:
+            stats = eval(f.read())
+    else:
+        model, tokenizer, device, layers, hidden_size, seq_len = _load_llm_and_report(args)
+
+        for layer_id in range(len(layers)):
+            layer = layers[layer_id]
+            _enable_decoderlayer_for_model(args.model, layer, layer_id)
+
+        testseq_list = src.get_data(tokenizer, nsamples=10, seqlen=seq_len, device=device)
+
+        stats = []
+        for seqid, testseq in enumerate(testseq_list):
+            print(f"processing seq {seqid}")
+            with torch.no_grad():
+                model(testseq)
+
+            seq_np = np.zeros((4, len(layers)))
+            for layer_id in range(len(layers)):
+                feat_abs = layers[layer_id].feat.abs()
+                sort_res = torch.sort(feat_abs.flatten(), descending=True)
+                seq_np[:3, layer_id] = sort_res.values[:3]
+                seq_np[3, layer_id] = torch.median(feat_abs)
+
+            stats.append(seq_np)
+
+        with open(save_stats_file, 'w') as f:
+            f.write(str(stats))
+
+    src.plot_layer_ax(stats, args.model, args.savedir, revision=args.revision)
+
+
+def _experiment_intervention_perplexity(args, save_stats_path):
+    """Evaluate perplexity under activation intervention across datasets."""
+    save_stats_file = os.path.join(save_stats_path, f"exp3_{args.model}_{args.revision}")
+    if os.path.exists(save_stats_file):
+        with open(save_stats_file, 'r') as f:
+            res = eval(f.read())
+    else:
+        model, tokenizer, device, layers, hidden_size, seq_len = _load_llm_and_report(args)
+
+        layer = layers[args.layer_id - 1]
+        src.setup_intervene_hook(layer, args.model, args.reset_type)
+
+        ds_list = ["wikitext", "c4", "pg19"]
+        res = {}
+        with open(os.path.join(args.savedir, f"{args.model}_{args.reset_type}.log"), "a") as log_file:
+            for ds_name in ds_list:
+                ppl = src.eval_ppl(ds_name, model, tokenizer, args.seed, device)
+                res[ds_name] = ppl
+                print(f"{ds_name} ppl: {ppl}", file=log_file, flush=True)
+
+        with open(save_stats_file, 'w') as f:
+            f.write(str(res))
+
+    for ds_name, ppl in res.items():
+        print(f"{ds_name} ppl: {ppl}", flush=True)
+
+
+def _experiment_attention_visualization(args, save_stats_path):
+    """Visualize attention logits for a chosen layer on a fixed prompt."""
+    layer_id = args.layer_id - 1
+    save_stats_file = os.path.join(save_stats_path, f"exp4_{args.model}_{args.revision}")
+    if os.path.exists(save_stats_file):
+        with open(save_stats_file, 'r') as f:
+            attn_logit = eval(f.read())
+    else:
+        model, tokenizer, device, layers, hidden_size, seq_len = _load_llm_and_report(args)
+
+        _enable_attention_for_model(args.model, layers[layer_id], layer_id)
+
+        seq = (
+            "The following are multiple choice questions (with answers) about machine learning.\n\n"
+            " A 6-sided die is rolled 15 times and the results are: side 1 comes up 0 times;"
+        )
+        valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+
+        with torch.no_grad():
+            model(valenc)
+
+        if "pythia" in args.model:
+            attn_logit = layers[layer_id].attention.attn_logits.detach().cpu()
+        else:
+            attn_logit = layers[layer_id].self_attn.attn_logits.detach().cpu()
+
+    src.plot_attn(attn_logit, args.model, layer_id, args.savedir, revision=args.revision)
+
+
+def _experiment_activation_tensor_extraction(args, save_stats_path):
+    """Extract activation and attention tensors for evolution analysis."""
+    model, tokenizer, device, layers, hidden_size, seq_len = _load_llm_and_report(args)
+
+    tensor_save_dir = os.path.join(args.savedir, f"{args.model}_tensors")
+    if not os.path.exists(tensor_save_dir):
+        os.makedirs(tensor_save_dir)
+
+    # Process all layers or just the specified one
+    layer_ids = [args.layer_id - 1] if args.layer_id > 0 else range(len(layers))
+
+    # Dictionary to collect all tensors
+    activation_data = {
+        "model": args.model,
+        #"checkpoint_id": args.checkpoint_id,
+        "layers": {},
+    }
+
+    # Input sequence
+    seq = "Summer is warm. Winter is cold."
+    valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
+
+    # Process each layer
+    for layer_id in layer_ids:
+        print(f"Processing layer {layer_id+1}")
+
+        # Enable custom hooks
+        _enable_attention_for_model(args.model, layers[layer_id], layer_id)
+        _enable_decoderlayer_for_model(args.model, layers[layer_id], layer_id)
+
+        # Run inference to get activations
+        with torch.no_grad():
+            model(valenc)
+
+        # Extract relevant tensors
+        layer_data = {}
+
+        # Layer output activations
+        layer_data["feat"] = layers[layer_id].feat.cpu().numpy()
+
+        # Attention-related tensors (if available)
+        try:
+            if "pythia" in args.model:
+                layer_data["attn_logits"] = layers[layer_id].attention.attn_logits.cpu().numpy()
+                layer_data["attn_probs"] = layers[layer_id].attention.attn_probs.cpu().numpy()
+                layer_data["query_states"] = layers[layer_id].attention.query_states.cpu().numpy()
+                layer_data["key_states"] = layers[layer_id].attention.key_states.cpu().numpy()
+                layer_data["value_states"] = layers[layer_id].attention.value_states.cpu().numpy()
+            else:
+                layer_data["attn_logits"] = layers[layer_id].self_attn.attn_logits.cpu().numpy()
+                layer_data["attn_probs"] = layers[layer_id].self_attn.attn_probs.cpu().numpy()
+                layer_data["query_states"] = layers[layer_id].self_attn.query_states.cpu().numpy()
+                layer_data["key_states"] = layers[layer_id].self_attn.key_states.cpu().numpy()
+                layer_data["value_states"] = layers[layer_id].self_attn.value_states.cpu().numpy()
+        except AttributeError:
+            print(f"Some attention tensors not available for layer {layer_id+1}")
+
+        # Calculate statistics
+        feat_abs = np.abs(layer_data["feat"])
+        layer_data["stats"] = {
+            "max": float(np.max(feat_abs)),
+            "mean": float(np.mean(feat_abs)),
+            "std": float(np.std(feat_abs)),
+            "median": float(np.median(feat_abs)),
+            "top_values": np.sort(feat_abs.flatten())[-10:].tolist(),  # Top 10 values
+        }
+
+        # Store in the main dictionary
+        activation_data["layers"][f"layer_{layer_id+1}"] = layer_data
+
+    # Save the extracted data
+    output_file = os.path.join(
+        tensor_save_dir,
+        #f"{args.model}_{args.checkpoint_id or 'baseline'}_activation_data.npz"
+        f"{args.model}_activation_data.npz",
+    )
+    np.savez_compressed(output_file, **activation_data)
+    print(f"Saved activation data to {output_file}")
+
+    # Also save a small metadata JSON for easier reading
+    import json
+    meta_data = {
+        "model": args.model,
+        #"checkpoint_id": args.checkpoint_id,
+        "layers": {
+            f"layer_{lid+1}": activation_data["layers"][f"layer_{lid+1}"]["stats"]
+            for lid in layer_ids
+        },
+    }
+    meta_file = os.path.join(
+        tensor_save_dir,
+        #f"{args.model}_{args.checkpoint_id or 'baseline'}_metadata.json"
+        f"{args.model}_metadata.json",
+    )
+    with open(meta_file, 'w') as f:
+        json.dump(meta_data, f, indent=2)
+    print(f"Saved metadata to {meta_file}")
+
+
+def _experiment_offline_evolution_analysis(args, save_stats_path):
+    """Run offline evolution analysis from cached stats (no forward passes)."""
+    # Needs further testing
+    from src.analysis.evolution_utils import (
+        load_stats_dir,
+        view_data_by_layer,
+        fit_all,
+        load_layer_fits,
+        PBLSeriesLoader,
+        plot_time_series,
+        plot_series_results,
+    )
+    from src.analysis.plot_utils_llm import MODEL_TITLE_DICT
+    res_root = Path(args.savedir) / ".." / "results" / args.model
+    stats = load_stats_dir(res_root / "stats", layer_size=36)
+    pbl = view_data_by_layer(stats, layer_size=36)
+    out_dir = Path(args.savedir) / "evolution_plots"
+    fit_all(pbl, out_dir)
+    ratio, top1, median = load_layer_fits(out_dir)
+    title = MODEL_TITLE_DICT[args.model]
+    plot_time_series(
+        pbl,
+        out_dir,
+        title,
+        k_ticks=False,
+    )
+
+    loader = PBLSeriesLoader(pbl)
+    series_single = {
+        "ratio": loader.ratio_top1_median(),
+        "top1": loader.top1_series(),
+        "median": loader.median_series(),
+    }
+
+    for name, res in {"ratio": ratio, "top1": top1, "median": median}.items():
+        plot_series_results(
+            series_single[name],
+            res,
+            name,
+            args.model,
+            title,
+            out_dir,
+            {},
+        )
+
+
+def _run_llm_experiment(args):
     np.random.seed(args.seed)
     torch.manual_seed(args.seed)
-    save_stats_path = os.path.join(args.cached_results_dir) if args.cached_results_dir else os.path.join(args.savedir, "stats")
+    save_stats_path = (
+        os.path.join(args.cached_results_dir)
+        if args.cached_results_dir
+        else os.path.join(args.savedir, "stats")
+    )
     print(f"Saving stats to {save_stats_path}")
     os.makedirs(args.savedir, exist_ok=True)
     os.makedirs(save_stats_path, exist_ok=True)
 
     start_0 = time.time()
-    if args.exp1: ### visualize the output feature of a layer in LLMs
+    experiments = [
+        ("output_feature_visualization", args.exp1, _experiment_output_feature_visualization),
+        ("layerwise_top_activations", args.exp2, _experiment_layerwise_top_activations),
+        ("intervention_perplexity", args.exp3, _experiment_intervention_perplexity),
+        ("attention_visualization", args.exp4, _experiment_attention_visualization),
+        ("activation_tensor_extraction", args.exp5, _experiment_activation_tensor_extraction),
+        ("offline_evolution_analysis", args.exp6, _experiment_offline_evolution_analysis),
+    ]
 
-        save_stats_file = os.path.join(save_stats_path, f"exp1_{args.model}_{args.revision}_{args.layer_id}")
-        if os.path.exists(save_stats_file):
-            with open(save_stats_file, 'r') as f:
-                stats = eval(f.read())
-
-        else:
-            
-            start = time.time()
-            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-            print("================================================================")
-            print(f"Took {time.time() - start} seconds to load model")
-            print("  Using device: ", device)
-            print("  Model: ", args.model)
-            print("  Revision: ", args.revision)
-
-            layer_id = args.layer_id - 1
-            if "llama2" in args.model or "amber" in args.model:
-                mp.enable_llama_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "mistral" in args.model:
-                mp.enable_mistral_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "phi-2" in args.model:
-                mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "pythia" in args.model:
-                mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
-            else:
-                raise ValueError(f"model {args.model} not supported")
-
-            stats = {}
-            seq = "Summer is warm. Winter is cold."
-            valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
-
-            print(f"Type of tokens: {valenc.type} tokens")
-
-            with torch.no_grad():
-                model(valenc)
-
-            seq_decoded = []
-            for i in range(valenc.shape[1]):
-                seq_decoded.append(tokenizer.decode(valenc[0,i].item()))
-
-            stats[f"seq"] = seq_decoded
-            feat_abs = layers[layer_id].feat.abs()
-
-            print(f"Feature abs shape: {feat_abs.shape} features")
-
-            stats[f"{layer_id}"] = feat_abs
-
-            # Save stats:
-            with open(save_stats_file, 'w') as f:
-                f.write(str(stats))
-
-        lib.plot_3d_feat(stats, layer_id, args.model, args.savedir, revision=args.revision)
-        lib.plot_heatmap_feat(stats, layer_id, args.model, args.savedir, revision=args.revision)
-
-    elif args.exp2: ### visualize the layerwise top activation magnitudes
-
-        save_stats_file = os.path.join(save_stats_path, f"exp2_{args.model}_{args.revision}")
-
-        if os.path.exists(save_stats_file):
-            with open(save_stats_file, 'r') as f:
-                stats = eval(f.read())
-        else:
-            start = time.time()
-            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-            print("================================================================")
-            print(f"Took {time.time() - start} seconds to load model")
-            print("  Using device: ", device)
-            print("  Model: ", args.model)
-            print("  Revision: ", args.revision)
-
-            for layer_id in range(len(layers)):
-                layer = layers[layer_id]
-                if "llama2" in args.model or "amber" in args.model:
-                    mp.enable_llama_custom_decoderlayer(layer, layer_id)
-                elif "mistral" in args.model:
-                    mp.enable_mistral_custom_decoderlayer(layer, layer_id)
-                elif "phi-2" in args.model:
-                    mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
-                elif "pythia" in args.model:
-                    mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
-                else:
-                    raise ValueError(f"model {args.model} not supported")
-
-            testseq_list = lib.get_data(tokenizer, nsamples=10, seqlen=seq_len, device=device)
-
-            stats = []
-            for seqid, testseq in enumerate(testseq_list):
-                print(f"processing seq {seqid}")
-                with torch.no_grad():
-                    model(testseq)
-
-                seq_np = np.zeros((4, len(layers)))
-                for layer_id in range(len(layers)):
-                    feat_abs = layers[layer_id].feat.abs()
-                    sort_res = torch.sort(feat_abs.flatten(), descending=True)
-                    seq_np[:3, layer_id] = sort_res.values[:3]
-                    seq_np[3, layer_id] = torch.median(feat_abs)
-
-                stats.append(seq_np)
-        
-            with open(save_stats_file, 'w') as f:
-                f.write(str(stats))
-
-        lib.plot_layer_ax(stats, args.model, args.savedir, revision=args.revision)
-
-    elif args.exp3: ### intervention analysis
-
-        save_stats_file = os.path.join(save_stats_path, f"exp2_{args.model}_{args.revision}")
-        if os.path.exists(save_stats_file):
-            with open(save_stats_file, 'r') as f:
-                stats = eval(f.read())
-        else:
-            start = time.time()
-            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-            print("================================================================")
-            print(f"Took {time.time() - start} seconds to load model")
-            print("  Using device: ", device)
-            print("  Model: ", args.model)
-            print("  Revision: ", args.revision)
-
-            layer = layers[args.layer_id-1]
-            lib.setup_intervene_hook(layer, args.model, args.reset_type)
-
-            f = open(os.path.join(args.savedir, f"{args.model}_{args.reset_type}.log"), "a")
-
-            ds_list = ["wikitext", "c4", "pg19"]
-            res = {}
-            for ds_name in ds_list:
-                ppl = lib.eval_ppl(ds_name, model, tokenizer, args.seed, device)
-                res[ds_name] = ppl 
-                print(f"{ds_name} ppl: {ppl}", file=f, flush=True)
-
-            with open(save_stats_file, 'w') as f:
-                f.write(str(res))
-
-        for ds_name, ppl in res.items():
-            print(f"{ds_name} ppl: {ppl}", flush=True)
-            
-
-    elif args.exp4:
-        save_stats_file = os.path.join(save_stats_path, f"exp4_{args.model}_{args.revision}")
-        if os.path.exists(save_stats_file):
-            with open(save_stats_file, 'r') as f:
-                attn_logit = eval(f.read())
-
-        else:
-            start = time.time()
-            model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-            print("================================================================")
-            print(f"Took {time.time() - start} seconds to load model")
-            print("  Using device: ", device)
-            print("  Model: ", args.model)
-            print("  Revision: ", args.revision)
-
-            layer_id = args.layer_id - 1
-            if "llama2" in args.model:
-                modified_attn_layer = mp.enable_llama_custom_attention(layers[layer_id], layer_id)
-            elif "mistral" in args.model:
-                modified_attn_layer = mp.enable_mistral_custom_attention(layers[layer_id], layer_id)
-            elif "phi-2" in args.model:
-                modified_attn_layer = mp.enable_phi2_custom_attention(layers[layer_id], layer_id)
-            elif "pythia" in args.model:
-                modified_attn_layer = mp.enable_pythia_custom_attention(layers[layer_id], layer_id)
-            else:
-                raise ValueError(f"model {args.model} not supported")
-
-            seq = "The following are multiple choice questions (with answers) about machine learning.\n\n A 6-sided die is rolled 15 times and the results are: side 1 comes up 0 times;"
-            valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
-
-            with torch.no_grad():
-                model(valenc)
-
-            if "pythia" in args.model:
-                attn_logit = layers[layer_id].attention.attn_logits.detach().cpu()
-            else:
-                attn_logit = layers[layer_id].self_attn.attn_logits.detach().cpu()
-
-        
-        lib.plot_attn(attn_logit, args.model, layer_id, args.savedir, revision=args.revision)
-
-
-    elif args.exp5: ### extract activation tensors for evolution analysis
-        # Create directory for saving tensors if it doesn't exist
-        start = time.time()
-        model, tokenizer, device, layers, hidden_size, seq_len = lib.load_llm(args)
-        print("================================================================")
-        print(f"Took {time.time() - start} seconds to load model")
-        print("  Using device: ", device)
-        print("  Model: ", args.model)
-        print("  Revision: ", args.revision)
-
-        tensor_save_dir = os.path.join(args.savedir, f"{args.model}_tensors")
-        if not os.path.exists(tensor_save_dir):
-            os.makedirs(tensor_save_dir)
-        
-        # Process all layers or just the specified one
-        layer_ids = [args.layer_id - 1] if args.layer_id > 0 else range(len(layers))
-        
-        # Dictionary to collect all tensors
-        activation_data = {
-            "model": args.model,
-            #"checkpoint_id": args.checkpoint_id,
-            "layers": {}
-        }
-        
-        # Input sequence
-        seq = "Summer is warm. Winter is cold."
-        valenc = tokenizer(seq, return_tensors='pt', add_special_tokens=False).input_ids.to(device)
-        
-        # Process each layer
-        for layer_id in layer_ids:
-            print(f"Processing layer {layer_id+1}")
-            
-            # Enable custom hooks
-            if "llama2" in args.model:
-                attn_layer = mp.enable_llama_custom_attention(layers[layer_id], layer_id)
-                mp.enable_llama_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "mistral" in args.model:
-                attn_layer = mp.enable_mistral_custom_attention(layers[layer_id], layer_id)
-                mp.enable_mistral_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "phi-2" in args.model:
-                attn_layer = mp.enable_phi2_custom_attention(layers[layer_id], layer_id)
-                mp.enable_phi2_custom_decoderlayer(layers[layer_id], layer_id)
-            elif "pythia" in args.model:
-                attn_layer = mp.enable_pythia_custom_attention(layers[layer_id], layer_id)
-                mp.enable_pythia_custom_decoderlayer(layers[layer_id], layer_id)
-            else:
-                raise ValueError(f"model {args.model} not supported")
-            
-            # Run inference to get activations
-            with torch.no_grad():
-                model(valenc)
-            
-            # Extract relevant tensors
-            layer_data = {}
-            
-            # Layer output activations
-            layer_data["feat"] = layers[layer_id].feat.cpu().numpy()
-            
-            # Attention-related tensors (if available)
-            try:
-                if "pythia" in args.model:
-                    layer_data["attn_logits"] = layers[layer_id].attention.attn_logits.cpu().numpy()
-                    layer_data["attn_probs"] = layers[layer_id].attention.attn_probs.cpu().numpy()
-                    layer_data["query_states"] = layers[layer_id].attention.query_states.cpu().numpy()
-                    layer_data["key_states"] = layers[layer_id].attention.key_states.cpu().numpy()
-                    layer_data["value_states"] = layers[layer_id].attention.value_states.cpu().numpy()
-                else:
-                    layer_data["attn_logits"] = layers[layer_id].self_attn.attn_logits.cpu().numpy()
-                    layer_data["attn_probs"] = layers[layer_id].self_attn.attn_probs.cpu().numpy()
-                    layer_data["query_states"] = layers[layer_id].self_attn.query_states.cpu().numpy()
-                    layer_data["key_states"] = layers[layer_id].self_attn.key_states.cpu().numpy()
-                    layer_data["value_states"] = layers[layer_id].self_attn.value_states.cpu().numpy()
-            except AttributeError:
-                print(f"Some attention tensors not available for layer {layer_id+1}")
-            
-            # Calculate statistics
-            feat_abs = np.abs(layer_data["feat"])
-            layer_data["stats"] = {
-                "max": float(np.max(feat_abs)),
-                "mean": float(np.mean(feat_abs)),
-                "std": float(np.std(feat_abs)),
-                "median": float(np.median(feat_abs)),
-                "top_values": np.sort(feat_abs.flatten())[-10:].tolist(),  # Top 10 values
-            }
-            
-            # Store in the main dictionary
-            activation_data["layers"][f"layer_{layer_id+1}"] = layer_data
-        
-        # Save the extracted data
-        output_file = os.path.join(
-            tensor_save_dir, 
-            #f"{args.model}_{args.checkpoint_id or 'baseline'}_activation_data.npz"
-            f"{args.model}_activation_data.npz"
-        )
-        np.savez_compressed(output_file, **activation_data)
-        print(f"Saved activation data to {output_file}")
-        
-        # Also save a small metadata JSON for easier reading
-        import json
-        meta_data = {
-            "model": args.model,
-            #"checkpoint_id": args.checkpoint_id,
-            "layers": {
-                f"layer_{lid+1}": activation_data["layers"][f"layer_{lid+1}"]["stats"]
-                for lid in layer_ids
-            }
-        }
-        meta_file = os.path.join(
-            tensor_save_dir, 
-            #f"{args.model}_{args.checkpoint_id or 'baseline'}_metadata.json"
-            f"{args.model}_metadata.json"
-        )
-        with open(meta_file, 'w') as f:
-            json.dump(meta_data, f, indent=2)
-        print(f"Saved metadata to {meta_file}")
-
-    elif args.exp6:
-        # Needs further testing
-        from lib.analysis.evolution_utils import (
-            load_stats_dir,
-            view_data_by_layer,
-            fit_all,
-            load_layer_fits,
-            PBLSeriesLoader,
-            plot_time_series,
-            plot_series_results,
-        )
-        res_root = Path(args.savedir) / ".." / "results" / args.model
-        stats = load_stats_dir(res_root / "stats", layer_size=36)
-        pbl = view_data_by_layer(stats, layer_size=36)
-        out_dir = Path(args.savedir) / "evolution_plots"
-        fit_all(pbl, out_dir)
-        ratio, top1, median = load_layer_fits(out_dir)
-        title = lib.analysis.plot_utils_llm.MODEL_TITLE_DICT[args.model]
-        plot_time_series(
-            pbl,
-            out_dir,
-            title,
-            k_ticks=False,
-        )
-
-        loader = PBLSeriesLoader(pbl)
-        series_single = {
-            "ratio": loader.ratio_top1_median(),
-            "top1": loader.top1_series(),
-            "median": loader.median_series(),
-        }
-
-        for name, res in {"ratio": ratio, "top1": top1, "median": median}.items():
-            plot_series_results(
-                series_single[name],
-                res,
-                name,
-                args.model,
-                title,
-                out_dir,
-                {},
-            )
-
+    for name, enabled, fn in experiments:
+        if enabled:
+            print(f"Running experiment: {name}")
+            fn(args, save_stats_path)
 
     print(f"Took {time.time() - start_0} seconds to do experiment and plots")
 
@@ -438,4 +430,4 @@ if __name__ == "__main__":
     parser.add_argument("--cached_results_dir", type=str, default=None,)
     args = parser.parse_args()
 
-    _run_discovery(args)
+    _run_llm_experiment(args)

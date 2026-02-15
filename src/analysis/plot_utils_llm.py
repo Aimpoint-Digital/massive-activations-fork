@@ -131,7 +131,7 @@ def plot_3d_feat_sub(ax, obj, seq_id, layer_id, model_name, revision=""):
     ax.grid(True)
 
 
-def plot_3d_feat(obj, layer_id, model_name, revision, savedir):
+def plot_3d_feat(obj, layer_id, model_name, savedir, revision=""):
     # Create main 3D visualization
     fig = plt.figure(figsize=(14, 6))
     fig.tight_layout()

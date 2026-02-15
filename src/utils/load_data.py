@@ -20,7 +20,7 @@ def get_data(
     device=None,
     seed: int = 0,
     sample_size: int = 500,
-    shuffle_buffer: int = 100_000
+    shuffle_buffer: int = 3_000
 ):
     # 1) stream the train split (no full download)
     # Other example datasets:
@@ -28,7 +28,8 @@ def get_data(
     # - monology/pile-uncopyrighted
     # - wikitext
     ds = load_dataset(
-        "togethercomputer/RedPajama-Data-1T-Sample",
+        "togethercomputer/RedPajama-Data-1T",
+        name="default",
         split="train",
         streaming=True,
         trust_remote_code=True
@@ -36,7 +37,12 @@ def get_data(
 
     # 2) shuffle in a sliding buffer, then take only `sample_size`
     ds_shuf = ds.shuffle(buffer_size=shuffle_buffer, seed=seed)
-    texts = [ex["text"] for ex in itertools.islice(ds_shuf, sample_size)]
+    texts = []
+    print(f"Loading and shuffling data with buffer size {shuffle_buffer}...")
+    for t in itertools.islice(ds_shuf, sample_size):
+        texts.append(t["text"])
+        print(f"Loaded {len(texts)} samples", end="\r")
+    print()
 
     # 3) tokenize & chunk
     enc = tokenizer(

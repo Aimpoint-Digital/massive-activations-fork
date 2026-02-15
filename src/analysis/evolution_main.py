@@ -1,6 +1,7 @@
 """Command-line interface for activation evolution analysis."""
 from pathlib import Path
 import logging
+from typing import Optional
 
 import fire
 
@@ -135,12 +136,10 @@ def simple_fits(
     result_root: str,
     model_code: str,
     quantity: str = "ratio",
-    layer_ids: str | None = None,
     outdir: str = "plots/evolution",
 ) -> None:
     """
     Plot simplified fit-only plots (no residuals, no std) for the specified series and layers.
-    layer_ids: comma-separated list of 0-based layer indices (e.g. "0,5,10").
     If omitted, defaults to layers [0, mid, last].
     """
     root = Path(result_root) / model_code

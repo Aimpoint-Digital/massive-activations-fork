@@ -6,7 +6,7 @@ Official PyTorch implementation of our paper:
 Jorge Gallego Feliciano, Aaron McCledon, Juan Morinelli, Stavros
 Zervoudakis, Antonios Saravanos <br>
 [Aimpoint Digital](https://www.aimpointdigital.com/) and [NYU](https://www.nyu.edu/)  <br>
-[Paper](https://arxiv.org/abs/2508.03616)
+[Arxiv preprint](https://arxiv.org/abs/2508.03616)
 
 Most of the experiments in this paper were done on one M4 GPU.
 

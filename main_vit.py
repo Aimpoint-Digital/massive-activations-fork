@@ -7,7 +7,7 @@ import torch
 from PIL import Image
 from torchvision import datasets
 
-import lib
+import src
 import monkey_patch as mp 
 
 print('torch', version('torch'))
@@ -55,7 +55,7 @@ def _run_vit_discovery(args):
     if not os.path.exists(args.savedir):
         os.makedirs(args.savedir)
 
-    model, layers, val_transform = lib.load_vit(args)
+    model, layers, val_transform = src.load_vit(args)
 
     if args.exp1:
         layer_id = args.layer_id - 1
@@ -71,7 +71,7 @@ def _run_vit_discovery(args):
 
         feat_abs = layers[layer_id].feat.abs()
 
-        lib.plot_3d_feat_vit(feat_abs, layer_id, args.model_family, args.model_size, args.savedir)
+        src.plot_3d_feat_vit(feat_abs, layer_id, args.model_family, args.model_size, args.savedir)
         # torch.save(stats, os.path.join(args.savedir, "stats.pt"))
 
     elif args.exp2:
@@ -99,21 +99,21 @@ def _run_vit_discovery(args):
 
             stats.append(layer_stats_np)
 
-        lib.plot_layer_ax_vit(np.mean(stats, axis=0), args.model_family, args.model_size, args.savedir)
+        src.plot_layer_ax_vit(np.mean(stats, axis=0), args.model_family, args.model_size, args.savedir)
 
     elif args.exp3:
-        linear_head = lib.load_dinov2_linear_head(args)
-        lib.setup_dinov2_model_for_eval(model, linear_head)
+        linear_head = src.load_dinov2_linear_head(args)
+        src.setup_dinov2_model_for_eval(model, linear_head)
 
         dataset = datasets.ImageFolder(args.imagenet_dir, transform=val_transform)
         dataloader = torch.utils.data.DataLoader(dataset, batch_size=50, num_workers=8, pin_memory=False)
 
         f = open(os.path.join(args.savedir, "eval.txt"), "w")
-        top1_acc = lib.test_imagenet(model, dataloader)
+        top1_acc = src.test_imagenet(model, dataloader)
         print(f"{args.model_family} ViT-{args.model_size} original accuracy: {top1_acc}", file=f, flush=True)
 
-        lib.fix_reg_mean(args, model)
-        top1_acc = lib.test_imagenet(model, dataloader)
+        src.fix_reg_mean(args, model)
+        top1_acc = src.test_imagenet(model, dataloader)
         print(f"{args.model_family} ViT-{args.model_size} fix-reg-mean accuracy: {top1_acc}", file=f, flush=True)
 
 
