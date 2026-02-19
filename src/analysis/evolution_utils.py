@@ -848,6 +848,132 @@ def _plot_fit_layer_n_simple(
 # --------------------------------------------------------------------------
 # 7.  Plot param evolution + R²
 # --------------------------------------------------------------------------
+def _average_r2_by_model(
+    results: List[Dict[str, Dict[str, Any]]]
+) -> Tuple[Dict[str, float], Dict[str, int]]:
+    """Return mean R² and layer counts per hypothesis."""
+    per_model: Dict[str, List[float]] = defaultdict(list)
+    for layer_result in results:
+        for model_name, metrics in layer_result.items():
+            r2 = metrics.get("r2")
+            if r2 is None:
+                continue
+            per_model[model_name].append(float(r2))
+
+    avg: Dict[str, float] = {}
+    counts: Dict[str, int] = {}
+    for model_name, values in per_model.items():
+        if not values:
+            continue
+        avg[model_name] = float(np.mean(values))
+        counts[model_name] = len(values)
+    return avg, counts
+
+
+def build_average_r2_table(
+    results_by_model: Dict[str, Dict[str, List[Dict[str, Dict[str, Any]]]]],
+    *,
+    title: str,
+    series_order: Optional[Sequence[str]] = None,
+) -> str:
+    """Build markdown tables with model codes as columns and hypotheses as rows."""
+    if not results_by_model:
+        raise ValueError("results_by_model cannot be empty")
+
+    model_codes = sorted(results_by_model.keys())
+    available_series = sorted(
+        {
+            series_name
+            for model_map in results_by_model.values()
+            for series_name in model_map.keys()
+        }
+    )
+    if series_order is None:
+        series_names = available_series
+    else:
+        series_names = [series_name for series_name in series_order if series_name in available_series]
+
+    if not series_names:
+        raise ValueError("No overlapping series found to build average R^2 table")
+
+    lines = [
+        f"# Average $R^2$ by hypothesis: {title}",
+        "",
+        "Averages are computed over all fitted layers.",
+        "",
+    ]
+
+    table_count = 0
+    for series_name in series_names:
+        avg_by_model: Dict[str, Dict[str, float]] = {}
+        hypotheses = set()
+        for model_code in model_codes:
+            series_results = results_by_model.get(model_code, {}).get(series_name)
+            if not series_results:
+                continue
+            avg_r2, _ = _average_r2_by_model(series_results)
+            if not avg_r2:
+                continue
+            avg_by_model[model_code] = avg_r2
+            hypotheses.update(avg_r2.keys())
+
+        if not hypotheses:
+            continue
+
+        anchor_model = next(
+            (model_code for model_code in model_codes if model_code in avg_by_model),
+            None,
+        )
+        if anchor_model is None:
+            continue
+
+        ordered_hypotheses = sorted(
+            hypotheses,
+            key=lambda hypothesis: avg_by_model[anchor_model].get(hypothesis, -np.inf),
+            reverse=True,
+        )
+
+        lines.append(f"## {series_name}")
+        lines.append("")
+        header = ["Model hypothesis"] + model_codes
+        lines.append("| " + " | ".join(header) + " |")
+        lines.append("|" + "|".join(["---"] * len(header)) + "|")
+        for hypothesis in ordered_hypotheses:
+            row = [hypothesis]
+            for model_code in model_codes:
+                avg_r2 = avg_by_model.get(model_code, {}).get(hypothesis)
+                row.append(f"{avg_r2:.4f}" if avg_r2 is not None else "NA")
+            lines.append("| " + " | ".join(row) + " |")
+        lines.append("")
+        table_count += 1
+
+    if table_count == 0:
+        raise ValueError("Could not build any average R^2 tables from provided results")
+
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def save_average_r2_table(
+    results_by_model: Dict[str, Dict[str, List[Dict[str, Dict[str, Any]]]]],
+    out_dir: Path,
+    *,
+    title: str,
+    series_order: Optional[Sequence[str]] = None,
+    filename: str = "average_r2_by_hypothesis.md",
+) -> Path:
+    """Save average-R² summary table under the metrics directory."""
+    metrics_dir = out_dir / METRICS_DIRNAME
+    metrics_dir.mkdir(parents=True, exist_ok=True)
+    table_text = build_average_r2_table(
+        results_by_model,
+        title=title,
+        series_order=series_order,
+    )
+    out_path = metrics_dir / filename
+    out_path.write_text(table_text)
+    return out_path
+
+
 def _plot_r2(r2_arrs: Dict[str, np.ndarray], outfile: Path, title: str):
     
     # assume all arrays are same length L

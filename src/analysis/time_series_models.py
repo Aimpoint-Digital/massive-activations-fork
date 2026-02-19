@@ -66,9 +66,9 @@ def _p0_orig(x, y):
     t₀  = 1.0
     K   = midrange of y
     """
-    A   = y.ptp()
+    A   = np.ptp(y)
     lam   = 1.0 / (x.std() or 1.0)
-    gamma   = 1.0 / (x.ptp() or 1.0)
+    gamma   = 1.0 / (np.ptp(x) or 1.0)
     t0  = 1.0
     K   = y.min() + A / 2
     return (A, lam, gamma, t0, K)
@@ -79,11 +79,11 @@ register_model(
     func=_model_orig,
     jac=_jac_orig,
     p0_builder=_p0_orig,
-    bounds=([
+    bounds=((
         -np.inf, 0, 0, -np.inf, -np.inf
-    ], [
+    ), (
         np.inf, np.inf, np.inf, np.inf, np.inf
-    ])
+    ))
 )
 
 register_model(
@@ -92,11 +92,11 @@ register_model(
     func=_model_orig,
     jac=_jac_orig,
     p0_builder=_p0_orig,
-    bounds=([
+    bounds=((
         -np.inf, 0, 0, -np.inf, -np.inf
-    ], [
+    ), (
         np.inf, np.inf, np.inf, np.inf, np.inf
-    ]),
+    )),
     loss='lsq_custom'
 )
 
@@ -143,11 +143,11 @@ register_model(
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
-    bounds=([
+    bounds=((
         -np.inf, -np.inf, 0.0, -np.inf, -np.inf
-    ], [
+    ), (
         np.inf, np.inf, np.inf, np.inf, np.inf
-    ])
+    ))
 )
 
 register_model(
@@ -156,11 +156,11 @@ register_model(
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
-    bounds=([
+    bounds=((
         -1e+4, -1e+4, 0.0, -1e+4, -1e+4
-    ], [
+    ), (
         1e+4, 1e+4, 1e+4, 1e+4, 1e+4
-    ]),
+    )),
     #loss='param_cost'
 )
 
@@ -170,11 +170,11 @@ register_model(
     func=_model_reparam,
     jac=_jac_reparam,
     p0_builder=_p0_reparam,
-    bounds=([
+    bounds=((
         -np.inf, -np.inf, 0.0, -np.inf, -np.inf
-    ], [
+    ), (
         np.inf, np.inf, np.inf, np.inf, np.inf
-    ]),
+    )),
     loss='lsq_custom'
 )
 
@@ -230,6 +230,10 @@ def _numeric_jac(func, eps: float = 1e-6):
     return jac
 
 def first_order_step_response(t: np.ndarray, K: float, tau: float) -> np.ndarray:
+    r"""
+    Step-1 (first-order) step response:
+    \( y(t) = K \left(1 - e^{-t/\tau}\right) \)
+    """
     return K * (1 - np.exp(-t / tau))
 
 
@@ -245,17 +249,28 @@ def _p0_first_order(x: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
         0.5 * np.max(x)        # tau
     )
 
-"""register_model(
+register_model(
     name="step1",
     param_names=("K", "tau"),
     func=first_order_step_response,
     jac=_jac_first_order,
     p0_builder=_p0_first_order,
     bounds=([0, 0], [np.inf, np.inf]),
-)"""
+)
 
 # Second-order step response
 def second_order_step_response(t: np.ndarray, K: float, omega_n: float, zeta: float) -> np.ndarray:
+    r"""
+    Step-2 (second-order) step response:
+    Underdamped (0 <= zeta < 1):
+    \( y(t) = K \left[1 - \frac{1}{\sqrt{1-\zeta^2}} e^{-\zeta \omega_n t}
+    \sin(\omega_d t + \arccos(\zeta))\right], \ \omega_d = \omega_n \sqrt{1-\zeta^2} \)
+    Critically damped (zeta = 1):
+    \( y(t) = K \left[1 - e^{-\omega_n t}(1+\omega_n t)\right] \)
+    Overdamped (zeta > 1):
+    \( y(t) = K \left[1 - \left(\frac{r_2}{r_2-r_1} e^{r_1 t} + \frac{r_1}{r_1-r_2} e^{r_2 t}\right)\right] \),
+    \( r_{1,2} = -\omega_n\left(\zeta \mp \sqrt{\zeta^2-1}\right) \)
+    """
     # Underdamped
     if zeta < 1:
         omega_d = omega_n * np.sqrt(1 - zeta**2)
@@ -287,5 +302,5 @@ register_model(
     func=second_order_step_response,
     jac=_jac_second_order,
     p0_builder=_p0_second_order,
-    bounds=([0, 0, 0], [np.inf, np.inf, 2.0]),
+    bounds=((0, 0, 0), (np.inf, np.inf, 2.0)),
 )

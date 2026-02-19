@@ -18,7 +18,7 @@ project_root = Path(__file__).parent
 sys.path.insert(0, str(project_root))
 
 from src.analysis.evolution_main import (
-    fit, time_series, plot, simple_fits, all as run_full_evolution_analysis_on_MAs
+    fit, time_series, plot, simple_fits, r2_table as run_r2_table_analysis, all as run_full_evolution_analysis_on_MAs
 )
 from src.analysis.noise_main import activation_noise, noise_report
 
@@ -50,6 +50,7 @@ class MassiveActivationsCLI:
         print("  time-series     Plot time series for evolution analysis")
         print("  plot            Plot diagnostics for fitted series")
         print("  simple-fits     Generate simple fit plots")
+        print("  r2-table        Generate average R^2 table by fit hypothesis")
         print("  help            Show this help message")
         print("\nUse 'python cli.py <command> --help' for detailed help on each command.")
         print("\nExamples:")
@@ -263,7 +264,7 @@ class MassiveActivationsCLI:
     def analyze_experiment_result(
         self,
         result_root: str,
-        model_code: str,
+        model_code: Optional[str] = None,
         quantities: tuple = ("ratio", "top1", "median"),
         outdir: str = "plots/evolution",
     ):
@@ -369,21 +370,25 @@ class MassiveActivationsCLI:
             target_error_pct=target_error_pct,
         )
     
-    def fit(self, result_root: str, model_code: str, outdir: str = "plots/evolution"):
+    def fit(self, result_root: str, model_code: Optional[str] = None, outdir: str = "plots/evolution"):
         """Compute curve fits for evolution analysis. This is a separate step in case users want to customize the fitting procedure or use the fitted parameters for other analyses."""
         return fit(result_root, model_code, outdir)
     
-    def time_series(self, result_root: str, model_code: str, outdir: str = "plots/evolution"):
+    def time_series(self, result_root: str, model_code: Optional[str] = None, outdir: str = "plots/evolution"):
         """Plot time series for evolution analysis. This is a separate step in case users want to customize the time series plotting or use the time series data for other analyses."""
         return time_series(result_root, model_code, outdir)
     
-    def plot(self, result_root: str, model_code: str, quantities: tuple = ("ratio", "top1", "median"), outdir: str = "plots/evolution"):
+    def plot(self, result_root: str, model_code: Optional[str] = None, quantities: tuple = ("ratio", "top1", "median"), outdir: str = "plots/evolution"):
         """Plot diagnostics for fitted series. This is a separate step in case users want to customize the diagnostic plotting or use the diagnostic data for other analyses."""
         return plot(result_root, model_code, quantities, outdir)
     
-    def simple_fits(self, result_root: str, model_code: str, quantity: str = "ratio", outdir: str = "plots/evolution"):
+    def simple_fits(self, result_root: str, model_code: Optional[str] = None, quantity: str = "ratio", outdir: str = "plots/evolution"):
         """Generate simple fit plots. This is a custom step for running simplified fit-only plots (no residuals, no std) for the specified layers. The layer_ids argument can be a comma-separated string of layer indices (e.g., "1,5,10") or None to include all layers."""
         return simple_fits(result_root, model_code, quantity, outdir)
+
+    def r2_table(self, result_root: str, model_code: Optional[str] = None, quantities: tuple = ("ratio", "top1", "median"), outdir: str = "plots/evolution"):
+        """Generate average-R^2 tables; if model_code is omitted, scan all models in result_root."""
+        return run_r2_table_analysis(result_root, model_code, quantities, outdir)
 
 
 def main():
